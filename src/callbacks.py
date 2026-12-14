@@ -46,12 +46,41 @@ def kpi(label, value, unit="", delta=None, good=None, foot=None, scope="nat", de
                       f"{sign}{fr_num(abs(delta), 1 if abs(delta) < 10 else 0)} {delta_unit}",
                       html.Span(f" vs {delta_ref}" if delta_ref else "", className="delta-ref")],
                      className=f"kpi-delta {tone}")
+    icon, tone = KPI_STYLE.get(label, ("fa-chart-simple", "grey"))
     return html.Div([
-        html.Div([html.Span(label, className="kpi-label"),
-                  html.Span(className=f"scope-dot {scope}", title="Indicateur national" if scope == "nat"
-                            else "Indicateur territorial (suit les filtres)")], className="kpi-top"),
-        val, d, html.Div(foot, className="kpi-foot") if foot else None,
-    ], className="kpi")
+        html.Div([
+            val,
+            html.Div([html.Span(label, className="kpi-label"),
+                      html.Span(className=f"scope-dot {scope}", title="Indicateur national" if scope == "nat"
+                                else "Indicateur territorial (suit les filtres)")], className="kpi-top"),
+            d, html.Div(foot, className="kpi-foot") if foot else None,
+        ], className="kpi-text"),
+        html.I(className=f"fa-solid {icon} kpi-icon", **{"aria-hidden": "true"}),
+    ], className=f"kpi kpi-{tone}")
+
+
+# Icône (Font Awesome) et teinte pastel de chaque indicateur, comme les cartes du géoportail
+KPI_STYLE = {
+    "Immatriculations": ("fa-car", "blue"),
+    "Accidents": ("fa-car-burst", "yellow"),
+    "Décès": ("fa-triangle-exclamation", "pink"),
+    "Décès / 100 000 hab.": ("fa-heart-pulse", "pink"),
+    "Réseau en mauvais état": ("fa-road-circle-exclamation", "pink"),
+    "Auto-écoles / 100 000 hab.": ("fa-school", "teal"),
+    "Croissance annuelle moyenne": ("fa-chart-line", "blue"),
+    "Évolution sur la période": ("fa-arrow-trend-up", "grey"),
+    "Part des deux-roues": ("fa-motorcycle", "yellow"),
+    "Permis délivrés": ("fa-id-card", "green"),
+    "Permis / 100 immatriculations": ("fa-scale-balanced", "teal"),
+    "Routes classées": ("fa-road", "grey"),
+    "Réseau en bon état": ("fa-circle-check", "green"),
+    "Réseau en travaux": ("fa-person-digging", "yellow"),
+    "Auto-écoles non agréées": ("fa-school-circle-exclamation", "peach"),
+    "Blessés": ("fa-user-injured", "yellow"),
+    "Accidents / 100 000 hab.": ("fa-car-burst", "yellow"),
+    "Décès / 100 accidents": ("fa-skull-crossbones", "pink"),
+    "Accidents / 10 000 immat.": ("fa-car-side", "blue"),
+}
 
 
 def state_bar(values: dict, total: float, show_labels=True):
@@ -150,10 +179,16 @@ def register(app, data):
         return (vue if vue in dict(VIEWS) else no_update,
                 region if region else no_update, pref_key if pref_key else no_update)
 
-    # En-tête
-    @app.callback(Output("view-title", "children"), Input("tabs", "value"))
-    def header(tab):
-        return dict(VIEWS).get(tab, "")
+    # Note « Détails » : ouverture par le bouton, fermeture par la croix, le bouton Fermer ou le fond
+    app.clientside_callback(
+        """function() {
+            const id = (dash_clientside.callback_context.triggered[0] || {}).prop_id || "";
+            return !id.startsWith("details-open");
+        }""",
+        Output("details-modal", "hidden"),
+        Input("details-open", "n_clicks"), Input("details-close", "n_clicks"),
+        Input("details-close-2", "n_clicks"), Input("details-backdrop", "n_clicks"),
+        prevent_initial_call=True)
 
     # Contrôleur de filtres : cohérence région ↔ préfecture, réinitialisation
     @app.callback(
@@ -167,7 +202,7 @@ def register(app, data):
         if trig == "btn-reset":
             opts = [{"label": r.prefecture, "value": r.prefecture_key}
                     for r in pref_all.sort_values("prefecture").itertuples()]
-            return None, None, opts, [2010, years_full[1]], [], [], ETATS
+            return None, None, opts, [2010, years_full[1]], [], [], []
         if trig == "f-pref" and pref_key:
             region = pref_region.get(pref_key, region)
         if pref_key and region and pref_region.get(pref_key) != region:
@@ -228,8 +263,8 @@ def register(app, data):
             items.append(html.Span(["Véhicules ", html.B(f"{len(veh)} / {len(VEHICLE_TYPES)}")], className="chip on"))
         if perm and len(perm) < len(PERMIS):
             items.append(html.Span(["Permis ", html.B(f"{len(perm)} / {len(PERMIS)}")], className="chip on"))
-        if len(etat or []) < len(ETATS):
-            items.append(html.Span(["États ", html.B(", ".join(etat) if etat else "aucun")], className="chip on"))
+        if etat and len(etat) < len(ETATS):
+            items.append(html.Span(["États ", html.B(", ".join(etat))], className="chip on"))
         if (region or pref_key) and tab in ("mobilite", "securite"):
             items.append(html.Span("Séries nationales : le filtre territorial ne s'applique pas à cette vue",
                                    className="chip warn"))
@@ -467,7 +502,7 @@ def register(app, data):
         Input("net-layers", "value"), Input("net-smode", "value"), Input("weights", "data"),
     )
     def reseau(region, pref_key, etats, mode, layers, smode, w):
-        etats = etats or []
+        etats = etats or ETATS  # aucun état choisi = tous, comme les autres filtres
         sc = scored(w)
         sp = scope_pref(sc, region, pref_key)
         sel = selected_keys(data, region, pref_key)
@@ -711,7 +746,7 @@ def register(app, data):
             keep = ((r.niveau == "National") | (r.territoire == reg_name)
                     | r.territoire.str.startswith(name + " (")
                     | ((r.niveau == "Tronçon") & r.territoire.map(lambda t: any(t.startswith(c + " (") for c in crossing)))
-                    | ((reg_name == "Maritime") & ~lome & r.territoire.str.startswith("Maritime hors")))
+                    | ((reg_name == "Maritime" and not lome) & r.territoire.str.startswith("Maritime hors")))
             r = r[keep]
         elif region:
             r = r[(r.niveau == "National") | (r.territoire == region)
@@ -788,6 +823,7 @@ def register(app, data):
     def export_troncons(n, region, pref_key, etats):
         if not n:
             return no_update
+        etats = etats or ETATS
         t = tr.copy()
         if pref_key:
             t = t[t.prefectures.map(lambda v: isinstance(v, list) and pref_key in v)]

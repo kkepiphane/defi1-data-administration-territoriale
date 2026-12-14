@@ -135,7 +135,7 @@ def test_controller_and_clicks():
     assert region == "Savanes" and pref is None  # préfecture hors région effacée
     with_trigger("btn-reset.n_clicks", 1)
     out = ctrl("Kara", "KOZAH", 1)
-    assert out[0] is None and out[1] is None and out[4] == [] and out[5] == [] and out[6] == ETATS
+    assert out[0] is None and out[1] is None and out[4] == [] and out[5] == [] and out[6] == []  # état vide = tous les états
     detail = cb("net-detail")
     for i in [0, 100, 500]:
         with_trigger("net-map.clickData", {"points": [{"customdata": i}]})

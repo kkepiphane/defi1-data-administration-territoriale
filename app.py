@@ -4,6 +4,8 @@
     python app.py --rebuild       régénère aussi les tables traitées et de contrôle (data/processed/)
     python app.py --port 8060     autre port (par défaut 8050, ou le suivant s'il est occupé)
     python app.py --no-browser    n'ouvre pas le navigateur ; --host 0.0.0.0 pour un accès depuis le réseau local
+
+En production : gunicorn wsgi:server (voir wsgi.py et la section « Déploiement » du README).
 """
 from __future__ import annotations
 
@@ -24,14 +26,17 @@ from src.layout import build_layout
 from src.pipeline import build
 
 TITLE = "Mobilité et sécurité routière — Togo"
-FONTS = "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+# Century Gothic (police du géoportail) si installée ; sinon Questrial, gothique géométrique libre proche.
+FONTS = "https://fonts.googleapis.com/css2?family=Questrial&display=swap"
+# Icônes : Font Awesome, la bibliothèque utilisée par le géoportail
+ICONS = "https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css"
 
 
 def create_app(rebuild: bool = False) -> Dash:
     # Les données sont toujours recalculées depuis les sources (quelques secondes) : ce qui est affiché est reproductible.
     data = build(write=rebuild or not (PROCESSED_DIR / "meta.json").exists())
     app = Dash(__name__, title=TITLE, update_title=None,
-               suppress_callback_exceptions=True, external_stylesheets=[FONTS],
+               suppress_callback_exceptions=True, external_stylesheets=[FONTS, ICONS],
                meta_tags=[{"name": "viewport", "content": "width=device-width, initial-scale=1"},
                           {"name": "description", "content": "Tableau de bord décisionnel : mobilité, sécurité "
                                                              "routière, réseau routier et formation des conducteurs."}])

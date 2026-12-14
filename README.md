@@ -86,9 +86,11 @@ Les options passent aussi par les scripts : `demarrer_windows.bat --port 8060`.
 
 ## Utilisation
 
-- **Barre latérale (gauche)** : filtres globaux (période, région, préfecture, type de véhicule, catégorie de
-  permis, état routier) appliqués à toutes les vues, et bouton « Réinitialiser les filtres ».
-- **En-tête** : titre de la vue et rappel des filtres actifs.
+- **Barre de filtres (haut)** : filtres globaux (période, région, préfecture, type de véhicule, catégorie de
+  permis, état routier) appliqués à toutes les vues, et bouton « Réinitialiser ».
+- **En-tête** : titre, bouton **« Détails »** (note méthodologique : contexte, indicateurs, sources, constats,
+  recommandations, choix techniques) ; sous les filtres, rappel des filtres actifs.
+- **Indicateurs** : cartes colonne de gauche ; ● national, ○ territorial (suit les filtres).
 - **Onglets** : les cinq vues ci-dessous.
 - **Clic sur une préfecture** (carte ou graphique) : filtre tout le tableau de bord ; clic sur une route :
   détail du tronçon.
@@ -105,6 +107,37 @@ Les options passent aussi par les scripts : `demarrer_windows.bat --port 8060`.
 | Réseau routier et formation | Carte des tronçons, état par région, auto-écoles, comparaison de régions |
 | Recommandations et qualité | Recommandations priorisées, contrôles qualité, méthodologie |
 
+## Charte graphique
+
+Reprise du géoportail [analyse.geoportail.gouv.tg](https://analyse.geoportail.gouv.tg), valeurs relevées sur ses
+dix tableaux de bord, et consigne du programme Data Challenge (« variantes de rouge pour les Routes ») :
+
+- gabarit des cas d'usage du portail : carte titre (titre, sous-titre, bouton **« Détails »** `#005566`), filtres
+  en haut, **indicateurs sur cartes pastel avec icône** empilés à gauche, analyses dans des cartes blanches ;
+- fond `#F4F6F9`, titres `#1A202C`, texte secondaire `#4A5568`, police **Century Gothic** (Questrial ou
+  URW Gothic si elle n'est pas installée), icônes Font Awesome ;
+- élément actif en vert pâle `#DCFCE7`, comme la navigation et les onglets du portail ;
+- **données** : rouge `#D11135` pour la série principale et la gravité, niveaux vert `#28A745` / jaune `#FFC107` /
+  rouge `#D11135` (palette d'urgence du portail), cartes en dégradé jaune → rouge, gris ardoise pour le reste.
+
+## Déploiement
+
+Technologie : Python (Dash / Plotly), servi par **gunicorn** via [wsgi.py](wsgi.py).
+
+```
+pip install -r requirements.txt
+gunicorn wsgi:server --bind 0.0.0.0:8050 --workers 2 --timeout 120
+```
+
+Ou avec Docker : `docker build -t securite-routiere-togo .` puis `docker run -p 8050:8050 securite-routiere-togo`.
+
+- **Sous-chemin** (ex. `https://…/securite-routiere/`) : définir `DASH_URL_BASE_PATHNAME=/securite-routiere/`
+  (ou `DASH_REQUESTS_PATHNAME_PREFIX` si le proxy retire le préfixe).
+- **Intégration dans le portail (iframe)** : même convention que le géoportail — `?header=false` masque la
+  carte titre (le portail affiche la sienne) ; les filtres restent visibles (ex. `…/?header=false&vue=reseau`).
+- Les données sont préparées au démarrage (quelques secondes) ; aucun accès en écriture n'est nécessaire si
+  `data/processed/` est présent.
+
 ## Données
 
 - `data/raw/` : fichiers CSV sources (non modifiés).
@@ -117,12 +150,13 @@ territoriales portent sur le réseau routier, la population et les auto-écoles.
 ## Structure
 
 ```
-app.py                    point d'entrée
+app.py                    point d'entrée (local)
+wsgi.py, Dockerfile       mise en ligne (gunicorn)
 demarrer_windows.bat      démarrage Windows
 demarrer_macos.command    démarrage macOS
 demarrer_linux.sh         démarrage Linux
 src/                      chargement, nettoyage, géographie, indicateurs, graphiques, interface
-assets/                   style et armoiries
+assets/                   style (charte rouge), mode intégration, armoiries
 data/                     sources, référentiel géographique, tables traitées
 tests/                    tests
 ```

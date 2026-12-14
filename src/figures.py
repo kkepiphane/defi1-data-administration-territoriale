@@ -9,8 +9,8 @@ import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 
 from .cleaning import fr_num
-from .config import (BLUE, EMPTY, ETAT_COLORS, ETAT_LABELS, ETATS, FAMILLE_COLORS, FONT, GREEN, GREY, GREY_LIGHT,
-                     GRID, INK, INK_2, LINE, MUTED, ORANGE, PERMIS_COLORS, RED, SEQ_BLUE, SEQ_RED, SURFACE)
+from .config import (PRIMARY, PRIMARY_LIGHT, SLATE, EMPTY, ETAT_COLORS, ETAT_LABELS, ETATS, FAMILLE_COLORS, FONT, GREEN, GREY, GREY_LIGHT,
+                     GRID, INK, INK_2, LINE, MUTED, ORANGE, PERMIS_COLORS, YELLOW, RED, SEQ_SLATE, SEQ_RED, SURFACE)
 
 GRAPH_CONFIG = {
     "displaylogo": False,
@@ -20,10 +20,10 @@ GRAPH_CONFIG = {
     "toImageButtonOptions": {"format": "png", "scale": 2, "filename": "securite-routiere-togo"},
     "responsive": True,
 }
-PRIORITY_COLORS = {"Élevée": RED, "Moyenne": ORANGE, "À surveiller": GREY, "Indéterminée": GREY_LIGHT}
+PRIORITY_COLORS = {"Élevée": RED, "Moyenne": YELLOW, "À surveiller": GREEN, "Indéterminée": GREY_LIGHT}
 MAP_STYLE = "white-bg"  # fond local : fonctionne hors ligne, aucune dépendance à un serveur de tuiles
 BASEMAP_STYLE = "carto-positron-nolabels"  # fond de plan optionnel (internet requis), sans libellés anglais
-REGION_LINE = "#4A4945"
+REGION_LINE = "#4A4040"
 
 
 def _region_outline(fig: go.Figure, region_geojson: dict | None):
@@ -112,7 +112,7 @@ def overview_index(safety: pd.DataFrame, immat_tot: pd.Series, years, flags: dic
     base = int(df.index[0])
     idx = 100 * df / df.iloc[0]
     fig = go.Figure()
-    colors = {"Immatriculations": BLUE, "Accidents": ORANGE, "Décès": RED}
+    colors = {"Immatriculations": SLATE, "Accidents": ORANGE, "Décès": RED}
     for col in idx.columns:
         fig.add_trace(go.Scatter(
             x=idx.index, y=idx[col], name=col, mode="lines+markers", line=dict(color=colors[col], width=2.2),
@@ -240,11 +240,11 @@ def share_line(w: pd.DataFrame, fam: str = "Deux-roues") -> tuple[go.Figure, str
         return empty("Deux-roues non sélectionnés", hint="Ajoutez « Deux-roues » dans le filtre Type de véhicule."), ""
     share = 100 * w[fam] / w.sum(axis=1)
     fig = go.Figure(go.Scatter(
-        x=share.index, y=share, mode="lines", line=dict(color=BLUE, width=2.2), fill="tozeroy",
-        fillcolor="rgba(29,78,158,0.08)", name="Part des deux-roues",
+        x=share.index, y=share, mode="lines", line=dict(color=PRIMARY, width=2.2), fill="tozeroy",
+        fillcolor="rgba(163,22,26,0.07)", name="Part des deux-roues",
         hovertemplate="%{x} : <b>%{y:.1f} %</b> des immatriculations<extra></extra>"))
     fig.add_trace(go.Scatter(x=[share.index[-1]], y=[share.iloc[-1]], mode="markers+text", text=[f"{share.iloc[-1]:.0f} %"],
-                             textposition="top center", marker=dict(size=8, color=BLUE, line=dict(color=SURFACE, width=2)),
+                             textposition="top center", marker=dict(size=8, color=PRIMARY, line=dict(color=SURFACE, width=2)),
                              textfont=dict(size=11.5, color=INK), hoverinfo="skip", cliponaxis=False))
     theme(fig, 250, legend=False, margin=dict(l=8, r=16, t=18, b=8))
     fig.update_yaxes(range=[0, 100], ticksuffix=" %", dtick=25)
@@ -291,7 +291,7 @@ def permis_stack(w: pd.DataFrame, mode: str, flags: dict, missing_years: list[in
 
 def formation_gap(imm: pd.DataFrame, per: pd.DataFrame, flags: dict) -> tuple[go.Figure, str]:
     """Permis délivrés pour 100 véhicules immatriculés de la même catégorie : petits multiples (échelles propres)."""
-    pairs = [("A · Moto", ["Deux-roues"], "Permis A pour 100 deux-roues", BLUE),
+    pairs = [("A · Moto", ["Deux-roues"], "Permis A pour 100 deux-roues", PRIMARY),
              ("B · Véhicule léger", ["Voitures", "Utilitaires légers"], "Permis B pour 100 voitures + utilitaires", ORANGE)]
     series = []
     for cat, fams, label, color in pairs:
@@ -336,7 +336,7 @@ def cylindree(df: pd.DataFrame, years) -> go.Figure:
         return empty("Détail par cylindrée disponible de 2013 à 2019 uniquement", height=220)
     w = d.pivot(index="annee", columns="cylindree", values="valeur")
     fig = go.Figure()
-    for c, col in [("50 à 125 cm³", BLUE), ("Plus de 125 cm³", "#8FB0E0")]:
+    for c, col in [("50 à 125 cm³", PRIMARY), ("Plus de 125 cm³", PRIMARY_LIGHT)]:
         if c in w:
             fig.add_trace(go.Bar(x=w.index, y=w[c], name=c, marker=dict(color=col),
                                  customdata=100 * w[c] / w.sum(axis=1),
@@ -358,7 +358,7 @@ def safety_multiples(s: pd.DataFrame, flags: dict) -> go.Figure:
         v = s[col].dropna()
         fig.add_trace(go.Scatter(x=v.index, y=v, mode="lines+markers", name=label, line=dict(color=color, width=2),
                                  marker=dict(size=6, color=color, line=dict(color=SURFACE, width=1.5)),
-                                 fill="tozeroy", fillcolor="rgba(179,38,30,0.06)" if col == "deces" else "rgba(239,138,0,0.06)",
+                                 fill="tozeroy", fillcolor="rgba(198,40,40,0.06)" if col == "deces" else "rgba(239,138,0,0.06)",
                                  hovertemplate=f"<b>{label}</b> %{{x}} : %{{y:,.0f}}<extra></extra>", showlegend=False),
                       row=1, col=i)
         if len(v):
@@ -427,7 +427,7 @@ def motor_scatter(s: pd.DataFrame, x: str, y: str, xlabel: str, ylabel: str, r: 
     fig = go.Figure(go.Scatter(
         x=d[x], y=d[y], mode="markers+text", text=labels, textposition="top center",
         customdata=[str(i) for i in d.index], textfont=dict(size=10.5, color=INK_2),
-        marker=dict(size=11, color=[RED if i == d.index.max() else BLUE for i in d.index], opacity=0.9,
+        marker=dict(size=11, color=[RED if i == d.index.max() else SLATE for i in d.index], opacity=0.9,
                     line=dict(color=SURFACE, width=2)),
         hovertemplate=f"<b>%{{customdata}}</b><br>{xlabel} : %{{x:,.0f}}<br>{ylabel} : %{{y:,.0f}}<extra></extra>"))
     if len(d) >= 4:
@@ -465,7 +465,7 @@ def road_map(roads: pd.DataFrame, lines: list, ae: pd.DataFrame, pref: pd.DataFr
     fig = go.Figure()
     # Fond : préfectures (choroplèthe auto-écoles / 100 000 hab. en mode formation, sinon contour neutre)
     if mode == "formation":
-        cs = [[i / (len(SEQ_BLUE) - 1), c] for i, c in enumerate(SEQ_BLUE)]
+        cs = [[i / (len(SEQ_SLATE) - 1), c] for i, c in enumerate(SEQ_SLATE)]
         d = pref.copy()
         d["ae_txt"] = d.ae_100k.map(lambda v: fr_num(v, 1))
         fig.add_trace(go.Choroplethmap(
@@ -598,7 +598,7 @@ def cumul_matrix(pref: pd.DataFrame, selected=None) -> go.Figure:
     xm, ym = pref.ae_100k.median(), pref.part_mauvais.median()
     size = 9 + 30 * np.sqrt(d.population / pref.population.max())
     fig = go.Figure()
-    fig.add_shape(type="rect", x0=-0.5, x1=xm, y0=ym, y1=108, fillcolor="rgba(179,38,30,0.06)", line=dict(width=0),
+    fig.add_shape(type="rect", x0=-0.5, x1=xm, y0=ym, y1=108, fillcolor="rgba(198,40,40,0.06)", line=dict(width=0),
                   layer="below")
     fig.add_annotation(x=xm, y=104, xanchor="left", yanchor="top", showarrow=False, xshift=6,
                        text="← réseau dégradé et faible offre de formation", font=dict(size=10.5, color=RED))

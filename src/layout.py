@@ -1,9 +1,11 @@
 """Mise en page : barre latérale de filtres, en-tête, navigation et cinq vues."""
 from __future__ import annotations
 
-from dash import dash_table, dcc, html
+from dash import dash_table, dcc, get_asset_url, html
 
-from .config import ETAT_COLORS, ETAT_LABELS, ETATS, FONT, INK, INK_2, LINE, MUTED, PERMIS, REGIONS, VEHICULE_MAP
+from .config import (ETAT_COLORS, ETAT_LABELS, ETATS, FONT, INK_2, LINE, PERMIS, PORTAL_TEAL, REGIONS,
+                     SUBTITLE, VEHICULE_MAP)
+from .documentation import INDICATOR_DEFS, details_modal
 from .figures import config
 from .indicators import DEFAULT_WEIGHTS, SAFETY_LABELS, SCORE_COMPONENTS, UNAVAILABLE_COMPONENTS
 
@@ -18,14 +20,14 @@ DROPDOWN_LABELS = {"select_all": "Tout sélectionner", "deselect_all": "Tout dé
 TABLE_STYLE = dict(
     style_as_list_view=True,
     style_table={"overflowX": "auto"},
-    style_header={"backgroundColor": "#FFFFFF", "color": MUTED, "fontWeight": "600", "fontSize": "11px",
-                  "textTransform": "uppercase", "letterSpacing": ".04em", "borderBottom": "1px solid #CFCEC8",
+    style_header={"backgroundColor": "#FFFFFF", "color": "#1A202C", "fontWeight": "700", "fontSize": "12px",
+                  "borderBottom": "2px solid #DEE2E6",
                   "fontFamily": FONT, "padding": "8px 10px", "whiteSpace": "normal", "height": "auto"},
     style_cell={"fontFamily": FONT, "fontSize": "12.5px", "color": INK_2, "padding": "7px 10px",
                 "borderBottom": f"1px solid {LINE}", "textAlign": "left", "whiteSpace": "normal", "height": "auto",
                 "maxWidth": "380px", "minWidth": "70px"},
-    style_data_conditional=[{"if": {"state": "active"}, "backgroundColor": "#F4F4F1", "border": f"1px solid {LINE}"},
-                            {"if": {"row_index": "odd"}, "backgroundColor": "#FCFCFB"}],
+    style_data_conditional=[{"if": {"state": "active"}, "backgroundColor": "#F1F5F9", "border": f"1px solid {LINE}"},
+                            {"if": {"row_index": "odd"}, "backgroundColor": "#F8F9FA"}],
     css=[{"selector": ".dash-spreadsheet-menu", "rule": "display:none"},
          {"selector": ".previous-next-container", "rule": f"font-family:{FONT};font-size:12px"}],
 )
@@ -48,7 +50,7 @@ def card(title, *children, sub_id=None, sub=None, tools=None, foot=None, classNa
 
 def graph(id_, filename, height=None):
     return dcc.Loading(dcc.Graph(id=id_, config=config(filename), style={"height": f"{height}px"} if height else {}),
-                       type="dot", color=INK, delay_show=250, overlay_style={"visibility": "visible", "opacity": 0.45})
+                       type="dot", color=PORTAL_TEAL, delay_show=250, overlay_style={"visibility": "visible", "opacity": 0.45})
 
 
 def segmented(id_, options, value, className=""):
@@ -66,6 +68,11 @@ def kpis(id_, n):
     return html.Div(id=id_, className=f"kpis kpis-{n}")
 
 
+def usecase(kpi_id, n, *rows):
+    """Gabarit des cas d'usage du géoportail : indicateurs empilés à gauche, analyses à droite."""
+    return html.Div([kpis(kpi_id, n), html.Div(list(rows), className="view-main")], className="view uc")
+
+
 def datatable(id_, page_size=10, wide_cols=()):
     style = dict(TABLE_STYLE)
     style["style_cell_conditional"] = [{"if": {"column_id": c}, "minWidth": "220px"} for c in wide_cols]
@@ -75,25 +82,19 @@ def datatable(id_, page_size=10, wide_cols=()):
 
 # ── Barre latérale ──────────────────────────────────────────────────────────────────────
 
-def chips(id_, options, value, colors=None):
-    opts = []
-    for v, l in options:
-        dot = html.Span(className="chip-dot", style={"background": colors[v]}) if colors else None
-        opts.append({"label": html.Span([dot, l], className="chip-label"), "value": v})
-    return dcc.Checklist(id=id_, options=opts, value=value, className="chips", inline=True)
+def etat_options():
+    """Options de l'état routier : pastille de couleur + libellé, comme la légende de la carte."""
+    return [{"label": html.Span([html.Span(className="chip-dot", style={"background": ETAT_COLORS[e]}), ETAT_LABELS[e]],
+                                className="opt-etat"),
+             "value": e, "search": ETAT_LABELS[e]} for e in ETATS]
 
 
-def sidebar(data):
+def filterbar(data):
+    """Filtres globaux en haut du contenu, comme les sélecteurs Région / Préfecture du géoportail."""
     years = (int(data.immat.annee.min()), int(data.immat.annee.max()))
     marks = {y: {"label": str(y)} for y in (years[0], 2000, 2010, years[1])}
     pref_opts = [{"label": r.prefecture, "value": r.prefecture_key} for r in data.pref.sort_values("prefecture").itertuples()]
-    return html.Aside([
-        html.Div([
-            html.Div(html.Img(src="/assets/armoiries.png", alt="Armoiries de la République togolaise"),
-                     className="brand-mark"),
-            html.Div([html.Div("Mobilité & sécurité routière", className="brand-title"),
-                      html.Div("Togo · tableau de bord décisionnel", className="brand-sub")]),
-        ], className="brand"),
+    return html.Section([
         html.Div([
             html.Div([html.Label("Période", htmlFor="f-years"), html.Span(id="f-years-label", className="filter-value")],
                      className="filter-head"),
@@ -101,44 +102,46 @@ def sidebar(data):
                             allowCross=False, allow_direct_input=False,
                             tooltip={"placement": "bottom", "always_visible": False},
                             className="year-slider"),
-        ], className="filter"),
+        ], className="filter filter-years"),
         html.Div([
             html.Label("Région", htmlFor="f-region"),
             dcc.Dropdown(id="f-region", options=[{"label": r, "value": r} for r in REGIONS], value=None,
-                         placeholder="Toutes les régions", clearable=True, searchable=False, labels=DROPDOWN_LABELS),
+                         placeholder="Toutes", clearable=True, searchable=False, labels=DROPDOWN_LABELS),
         ], className="filter"),
         html.Div([
             html.Label("Préfecture", htmlFor="f-pref"),
-            dcc.Dropdown(id="f-pref", options=pref_opts, value=None, placeholder="Toutes les préfectures",
+            dcc.Dropdown(id="f-pref", options=pref_opts, value=None, placeholder="Toutes",
                          clearable=True, labels=DROPDOWN_LABELS),
         ], className="filter"),
         html.Div([
             html.Label("Type de véhicule", htmlFor="f-vehicles"),
             dcc.Dropdown(id="f-vehicles", options=[{"label": v, "value": v} for v in VEHICLE_TYPES], value=[],
-                         multi=True, placeholder="Tous les types", searchable=False, labels=DROPDOWN_LABELS),
+                         multi=True, placeholder="Tous", searchable=False, labels=DROPDOWN_LABELS),
         ], className="filter"),
         html.Div([
             html.Label("Catégorie de permis", htmlFor="f-permis"),
             dcc.Dropdown(id="f-permis", options=[{"label": p, "value": p} for p in PERMIS], value=[],
-                         multi=True, placeholder="Toutes les catégories", searchable=False, labels=DROPDOWN_LABELS),
+                         multi=True, placeholder="Toutes", searchable=False, labels=DROPDOWN_LABELS),
         ], className="filter"),
-        html.Div([html.Label("État routier"),
-                  chips("f-etat", [(e, ETAT_LABELS[e].replace(" en cours", "")) for e in ETATS], ETATS, ETAT_COLORS)],
-                 className="filter"),
-        html.Button("Réinitialiser les filtres", id="btn-reset", className="btn btn-outline btn-block", n_clicks=0),
         html.Div([
-            html.P([html.Span(className="scope-dot nat"), "National"]),
-            html.P([html.Span(className="scope-dot ter"), "Territorial"]),
-        ], className="side-legend"),
-    ], className="sidebar")
+            html.Label("État routier", htmlFor="f-etat"),
+            dcc.Dropdown(id="f-etat", options=etat_options(), value=[], multi=True, searchable=False,
+                         placeholder="Tous", labels=DROPDOWN_LABELS),
+        ], className="filter"),
+        html.Div([
+            html.Button([html.I(className="fa-solid fa-rotate-left"), "Réinitialiser"], id="btn-reset",
+                        className="btn btn-outline", n_clicks=0),
+            html.Div([html.Span([html.Span(className="scope-dot nat"), "National"]),
+                      html.Span([html.Span(className="scope-dot ter"), "Territorial"])], className="side-legend"),
+        ], className="filter filter-actions"),
+    ], className="filterbar")
 
 
 
 # ── Vues ─────────────────────────────────────────────────────────────────────────────────
 
 def view_overview(data):
-    return html.Div([
-        kpis("ov-kpis", 6),
+    return usecase("ov-kpis", 6,
         html.Div([
             card("Motorisation, accidents, décès : qui progresse le plus vite ?",
                  graph("ov-index", "evolution-indices"), sub_id="ov-index-msg", className="span-2", badge="National"),
@@ -149,14 +152,13 @@ def view_overview(data):
                  badge="Territorial", className="span-2"),
             card("Préfectures les plus prioritaires", graph("ov-rank", "classement-priorites"), sub_id="ov-rank-msg",
                  badge="Territorial",
-                 foot="Rouge ≥ 65 · orange 45–65 · gris < 45"),
+                 foot="Rouge ≥ 65 · jaune 45–65 · vert < 45"),
         ], className="grid grid-3"),
-    ], className="view")
+    )
 
 
 def view_mobilite(data):
-    return html.Div([
-        kpis("mob-kpis", 6),
+    return usecase("mob-kpis", 6,
         html.Div([
             card("Quelles catégories tirent les immatriculations ?", graph("mob-stack", "immatriculations-categories"),
                  sub_id="mob-stack-msg", className="span-2", badge="National",
@@ -180,7 +182,7 @@ def view_mobilite(data):
                 ]),
             ], className="card notice span-2"),
         ], className="grid grid-3"),
-    ], className="view")
+    )
 
 
 SAFETY_METRICS = [("taux_deces_100k", "Décès / 100 000 hab."), ("taux_accidents_100k", "Accidents / 100 000 hab."),
@@ -189,8 +191,7 @@ SAFETY_METRICS = [("taux_deces_100k", "Décès / 100 000 hab."), ("taux_accident
 
 
 def view_securite(data):
-    return html.Div([
-        kpis("saf-kpis", 6),
+    return usecase("saf-kpis", 6,
         html.Div([
             card("Accidents, blessés et décès : l'évolution annuelle", graph("saf-multi", "accidents-blesses-deces"),
                  sub_id="saf-multi-msg", className="span-2", badge="National"),
@@ -215,12 +216,11 @@ def view_securite(data):
             card("Tableau annuel détaillé", datatable("saf-table", 13, wide_cols=("anomalie",)), className="span-2", badge="National",
                  tools=export_button("securite")),
         ], className="grid grid-3"),
-    ], className="view")
+    )
 
 
 def view_reseau(data):
-    return html.Div([
-        kpis("net-kpis", 6),
+    return usecase("net-kpis", 6,
         html.Div([
             card("Où le réseau est-il dégradé, où manque la formation ?", graph("net-map", "carte-reseau", 620),
                  sub_id="net-map-msg", className="span-2", badge="Territorial",
@@ -258,34 +258,11 @@ def view_reseau(data):
         ], className="grid grid-2"),
         card("Tronçons évalués : lesquels traiter d'abord ?", datatable("net-troncons", 12, wide_cols=("troncon",)), sub_id="net-troncons-msg",
              tools=export_button("troncons"), badge="Territorial"),
-    ], className="view")
+    )
 
 
 def methodology(data):
-    defs = [
-        ("Immatriculations", "Nombre de véhicules immatriculés dans l'année (flux), par type ; total = somme des types "
-                             "sélectionnés. Croissance annuelle = (Nₜ / Nₜ₋₁ − 1) × 100 ; TCAM = (N_fin / N_début)^(1/années) − 1."),
-        ("Part des deux-roues", "Deux-roues ÷ immatriculations de l'année (types sélectionnés) × 100."),
-        ("Permis pour 100 véhicules", "Permis A ÷ deux-roues immatriculés × 100 ; permis B ÷ (voitures + utilitaires "
-                                      "légers) × 100, même année."),
-        ("Taux d'accidents pour 100 000 hab.", "Valeur publiée (libellé source erroné « accidents mortels »), "
-                                               "vérifiée : accidents ÷ population × 100 000."),
-        ("Taux de décès pour 100 000 hab.", "Décès ÷ population implicite × 100 000, où population implicite = accidents ÷ "
-                                            "taux publié × 100 000 (2022 : identique au RGPH-5)."),
-        ("Décès pour 100 accidents", "Indicateur de gravité : décès ÷ accidents × 100."),
-        ("Accidents (décès) pour 10 000 immatriculations", "Accidents (décès) ÷ immatriculations de l'année × 10 000. "
-                                                          "Proxy de tendance : le parc en circulation n'est pas publié."),
-        ("Part du réseau en mauvais état", "Km « mauvais » ÷ km évalués × 100 (relevé 2020). Région : somme exacte des "
-                                           "tronçons rattachés. Préfecture : estimation (km de chaque segment × répartition "
-                                           "par état de son tronçon)."),
-        ("Km dégradés pour 100 000 hab.", "Km en mauvais état ÷ population 2022 × 100 000."),
-        ("Desserte routière", "Km de routes classées (longueur géodésique des géométries) ÷ superficie OCHA × 1 000."),
-        ("Auto-écoles pour 100 000 hab.", "Auto-écoles recensées (toutes, agréées ou non) ÷ population 2022 × 100 000."),
-        ("Score de priorité", "Moyenne pondérée des rangs centiles (0–100, 100 = plus défavorable) de : part en mauvais "
-                              "état, déficit d'auto-écoles par habitant, faible densité routière. Élevée ≥ 65, moyenne "
-                              "45–65, à surveiller < 45. Mortalité, accidentologie et motorisation sont exclues car "
-                              "publiées au niveau national seulement."),
-    ]
+    defs = INDICATOR_DEFS
     m = data.troncons.methode_attribution.value_counts()
     ctrl = data.controles.set_index("controle").resultat
     code_geo = ctrl.get("Région du code = région des géométries appariées", "—")
@@ -380,16 +357,24 @@ def build_layout(data):
                         for (v, l), builder in zip(VIEWS, [view_overview, view_mobilite, view_securite, view_reseau,
                                                           view_reco])])
     return html.Div([
-        sidebar(data),
         html.Main([
             html.Header([
-                html.H1(id="view-title"),
-                html.Div(id="scope-chips", className="scope-chips"),
-            ], className="topbar"),
+                html.Img(src=get_asset_url("armoiries.png"), alt="Armoiries de la République togolaise",
+                         className="hero-logo"),
+                html.Div([
+                    html.H1("Mobilité et sécurité routière"),
+                    html.P(SUBTITLE, className="hero-sub"),
+                ], className="hero-text"),
+                html.Button([html.I(className="fa-solid fa-circle-info"), "Détails"], id="details-open",
+                            className="btn btn-details", n_clicks=0, title="Contexte, indicateurs, sources et méthode"),
+            ], className="hero"),
+            filterbar(data),
+            html.Div(id="scope-chips", className="scope-chips"),
             tabs,
             html.Footer("Sources : portail national des données du Togo, RGPH-5 2022, OCHA COD-AB.", className="footer"),
         ], className="main"),
         dcc.Location(id="url", refresh=False),
         dcc.Download(id="download"),
         dcc.Store(id="weights", data=DEFAULT_WEIGHTS),
+        details_modal(data),
     ], className="shell")

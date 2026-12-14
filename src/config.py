@@ -67,33 +67,45 @@ BOUNDARIES_SOURCE = (
     "https://data.humdata.org/dataset/cod-ab-tgo — licence CC BY-IGO"
 )
 
-# ── Palette fonctionnelle (5 couleurs, validée CVD — voir rapport) ─────────────────────────
-BLUE = "#1D4E9E"     # information, mobilité, travaux en cours
-ORANGE = "#EF8A00"   # alerte, état moyen
-RED = "#B3261E"      # danger, mortalité, mauvais état
-GREEN = "#5CB85C"    # bon état, amélioration
+# ── Charte alignée sur analyse.geoportail.gouv.tg (valeurs relevées sur le portail) ────────
+# Habillage commun du portail : fond #F4F6F9, cartes blanches, bouton « Détails » et icônes #005566.
+# Thématique Routes : les variantes de rouge portent les données (gravité, mauvais état, série principale).
+PORTAL_TEAL = "#005566"
+PRIMARY = "#D11135"        # rouge du portail (urgence) : série principale
+PRIMARY_DARK = "#8E0B24"
+PRIMARY_MID = "#E8687F"
+PRIMARY_LIGHT = "#F5B7C2"
+PRIMARY_SOFT = "#F8D7DA"
+
+# ── Palette fonctionnelle des données ───────────────────────────────────────────────────────
+SLATE = "#4F5B66"    # information neutre, travaux en cours
+YELLOW = "#FFC107"   # état moyen (portail)
+ORANGE = "#F28C28"   # alerte
+RED = "#D11135"      # danger, mortalité, mauvais état (portail)
+GREEN = "#28A745"    # bon état (portail)
 GREY = "#A3A29C"     # donnée indisponible, neutre
 GREY_LIGHT = "#D9D8D3"
 
-INK = "#0B0B0B"
-INK_2 = "#3D3C39"
-MUTED = "#7A7974"
-LINE = "#E6E5E0"
-GRID = "#ECEBE6"
+INK = "#1A202C"
+INK_2 = "#4A5568"
+MUTED = "#718096"
+LINE = "#E2E8F0"
+GRID = "#EDF2F7"
 SURFACE = "#FFFFFF"
-BACKGROUND = "#F4F4F1"
+BACKGROUND = "#F4F6F9"
 
-FONT = "Inter, 'Segoe UI', system-ui, -apple-system, Roboto, 'Helvetica Neue', Arial, sans-serif"
+# Police du géoportail (Century Gothic), avec équivalents libres si elle n'est pas installée
+FONT = "'Century Gothic', CenturyGothic, AppleGothic, 'URW Gothic', 'URW Gothic L', Questrial, sans-serif"
 
 # Rampes séquentielles (une teinte, clair → foncé)
-SEQ_BLUE = ["#EEF3FB", "#C9D8F0", "#8FB0E0", "#4F7FC4", "#1D4E9E", "#0F2F66"]
-SEQ_RED = ["#FBEDEB", "#F2C4BF", "#E08F86", "#C9554A", "#B3261E", "#7A1712"]
+SEQ_SLATE = ["#F1F3F5", "#D3D9DF", "#A7B3BE", "#76879A", "#4F5B66", "#2E363E"]
+SEQ_RED = ["#FFF5CC", "#FFE08A", "#FFC107", "#F28C28", "#D11135", "#8E0B24"]  # jaune → rouge, comme les cartes routières du portail
 
 # ── Nomenclatures ────────────────────────────────────────────────────────────────────────
 REGIONS = ["Savanes", "Kara", "Centrale", "Plateaux", "Maritime"]  # nord → sud
 
 ETATS = ["Bon", "Moyen", "Mauvais", "Travaux"]
-ETAT_COLORS = {"Bon": GREEN, "Moyen": ORANGE, "Mauvais": RED, "Travaux": BLUE, "Non évalué": GREY}
+ETAT_COLORS = {"Bon": GREEN, "Moyen": YELLOW, "Mauvais": RED, "Travaux": SLATE, "Non évalué": GREY}
 ETAT_LABELS = {"Bon": "Bon état", "Moyen": "État moyen", "Mauvais": "Mauvais état",
                "Travaux": "Travaux en cours", "Non évalué": "État non renseigné"}
 
@@ -109,8 +121,8 @@ VEHICULE_MAP = {
 }
 FAMILLES = ["Deux-roues", "Voitures", "Utilitaires légers", "Poids lourds", "Transport collectif"]
 FAMILLE_COLORS = {
-    "Deux-roues": BLUE, "Voitures": "#6C8FC9", "Utilitaires légers": "#A9BEE0",
-    "Poids lourds": "#3D3C39", "Transport collectif": GREY,
+    "Deux-roues": PRIMARY, "Voitures": SLATE, "Utilitaires légers": "#A7B3BE",
+    "Poids lourds": INK_2, "Transport collectif": GREY,
 }
 
 PERMIS_MAP = {
@@ -123,7 +135,7 @@ PERMIS_MAP = {
 }
 PERMIS = list(PERMIS_MAP.values())
 PERMIS_COLORS = {
-    "A · Moto": BLUE, "B · Véhicule léger": "#8FB0E0", "C · Poids lourd": "#3D3C39",
+    "A · Moto": PRIMARY, "B · Véhicule léger": SLATE, "C · Poids lourd": INK_2,
     "D · Transport en commun": GREY, "E · Semi-remorque": ORANGE, "F · Véhicule spécial": GREY_LIGHT,
 }
 
@@ -164,6 +176,10 @@ OCHA_ALIASES = {"NAKI OUEST": "KPENDJAL OUEST", "PLAINE DU MO": "MO", "LOME COMM
 
 # Noms d'affichage pour les préfectures absentes des bases routes / auto-écoles
 EXTRA_PREF_NAMES = {"MO": "Mô"}
+
+# Sous-titre de l'en-tête (sur le portail : le ministère porteur du cas d'usage)
+SUBTITLE = ("Thématique Routes · immatriculations, permis, accidents, état du réseau routier et auto-écoles "
+            "(portail national des données du Togo)")
 
 UNAVAILABLE = "Donnée indisponible"
 EMPTY = "Aucune donnée pour cette sélection"
