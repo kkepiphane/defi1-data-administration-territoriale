@@ -363,6 +363,7 @@ def build_layout(data):
                          className="hero-logo"),
                 html.Div([
                     html.H1("Mobilité et sécurité routière"),
+                    html.P(id="hero-key", className="hero-key"),
                     html.P(SUBTITLE, className="hero-sub"),
                 ], className="hero-text"),
                 html.Button([html.I(className="fa-solid fa-circle-info"), "Détails"], id="details-open",

@@ -6,7 +6,7 @@ import math
 import numpy as np
 import pandas as pd
 
-from .cleaning import fr_num
+from .cleaning import fr_num, plural
 from .config import ETATS, FAMILLES, PERMIS
 
 # ── Séries nationales ────────────────────────────────────────────────────────────────────
@@ -207,16 +207,19 @@ def insights(safety: pd.DataFrame, immat_w: pd.DataFrame, permis_w: pd.DataFrame
     y0, y1 = years
     out = []
     s = safety.loc[(safety.index >= y0) & (safety.index <= y1)]
-    if len(s.deces.dropna()) >= 3:
-        d = s.deces.dropna()
-        ref = d.iloc[:-1].mean()
-        ch = 100 * (d.iloc[-1] / ref - 1)
-        peak_y = int(d.idxmax())
+    # Gravité (décès pour 100 accidents) : le nombre de décès figure déjà dans l'en-tête et les indicateurs.
+    g = s.deces_100_accidents.dropna() if "deces_100_accidents" in s else pd.Series(dtype=float)
+    if len(g) >= 3:
+        ref = g.iloc[:-1].mean()
+        ch = 100 * (g.iloc[-1] / ref - 1)
         out.append({"niveau": "danger" if ch > 0 else "ok",
-                    "texte": f"{fr_num(d.iloc[-1])} décès routiers en {d.index[-1]}, soit {'+' if ch >= 0 else '−'}"
-                             f"{fr_num(abs(ch))} % par rapport à la moyenne {d.index[0]}–{d.index[-2]} ({fr_num(ref)}) ; "
-                             f"pic en {peak_y} ({fr_num(d.max())}).",
-                    "source": "Séries nationales — décès"})
+                    "texte": f"En {g.index[-1]}, {fr_num(g.iloc[-1], 1)} décès pour 100 accidents, contre "
+                             f"{fr_num(ref, 1)} en moyenne {g.index[0]}–{g.index[-2]} "
+                             f"({'+' if ch >= 0 else '−'}{fr_num(abs(ch))} %) : les accidents sont "
+                             f"{'plus' if ch > 0 else 'moins'} meurtriers.",
+                    "fort": f"{fr_num(g.iloc[-1], 1)} décès pour 100 accidents",
+                    "court": f"en {g.index[-1]} (moyenne {fr_num(ref, 1)})",
+                    "source": "Séries nationales — décès et accidents"})
     iw = immat_w.loc[(immat_w.index >= y0) & (immat_w.index <= y1)]
     pw = permis_w.loc[(permis_w.index >= y0) & (permis_w.index <= y1)]
     if "Deux-roues" in iw and "A · Moto" in pw and len(pw.dropna(how="all")):
@@ -229,6 +232,8 @@ def insights(safety: pd.DataFrame, immat_w: pd.DataFrame, permis_w: pd.DataFrame
             out.append({"niveau": "alerte",
                         "texte": f"Les deux-roues font {fr_num(share)} % des immatriculations en {y}, mais on délivre "
                                  f"en médiane {fr_num(ratio, 1)} permis A pour 100 deux-roues immatriculés ({span}).",
+                        "fort": f"{fr_num(ratio, 1)} permis A",
+                        "court": f"pour 100 deux-roues ({fr_num(share)} % des immatriculations)",
                         "source": "Immatriculations × permis par catégorie"})
     scope = reg if region is None else reg[reg.region == region]
     if len(scope) and scope.km_evalue.sum() > 0:
@@ -240,10 +245,16 @@ def insights(safety: pd.DataFrame, immat_w: pd.DataFrame, permis_w: pd.DataFrame
         txt = f"{fr_num(part)} % {where} est en mauvais état (2020)"
         if len(zero):
             pop = zero.population.sum()
-            pop_txt = f"{fr_num(pop / 1e6, 1)} million(s)" if pop >= 1e6 else f"{fr_num(pop / 1e3)} milliers"
-            txt += f" et {len(zero)} préfecture(s) ({pop_txt} d'hab.) n'ont aucune auto-école."
+            pop_txt = (f"{fr_num(pop / 1e6, 1)} million{'s' if pop >= 2e6 else ''}" if pop >= 1e6
+                       else f"{fr_num(pop / 1e3)} milliers")
+            txt += (f" et {plural(len(zero), 'préfecture')} ({pop_txt} d'hab.) "
+                    f"{'n’a' if len(zero) < 2 else 'n’ont'} aucune auto-école.")
         else:
             txt += "."
+        court = f"du réseau en mauvais état{f' en {region}' if region else ''}"
+        if len(zero):
+            court += f" · {plural(len(zero), 'préfecture')} sans auto-école"
         out.append({"niveau": "danger" if part >= 25 else "alerte", "texte": txt,
+                    "fort": f"{fr_num(part)} %", "court": court,
                     "source": "État du réseau 2020 × auto-écoles × RGPH-5"})
     return out[:3]

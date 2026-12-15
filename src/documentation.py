@@ -90,7 +90,8 @@ def documentation(data):
                        "Century Gothic) ; thématique Routes : rouge pour la gravité et la série principale, niveaux "
                        "vert / jaune / rouge et cartes en dégradé jaune → rouge."),
             ("Limites", "accidents publiés au niveau national seulement ; un seul relevé d'état des routes (2020) ; "
-                        "taux « pour 10 000 véhicules » fondés sur les immatriculations de l'année."),
+                        "taux « pour 10 000 véhicules » fondés sur les immatriculations de l'année ; dans le graphique "
+                        "des indices (base 100), l'année de base saute 2010, dont la valeur d'accidents est atypique."),
         ])),
     ]
 

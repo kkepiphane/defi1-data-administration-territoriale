@@ -178,8 +178,7 @@ OCHA_ALIASES = {"NAKI OUEST": "KPENDJAL OUEST", "PLAINE DU MO": "MO", "LOME COMM
 EXTRA_PREF_NAMES = {"MO": "Mô"}
 
 # Sous-titre de l'en-tête (sur le portail : le ministère porteur du cas d'usage)
-SUBTITLE = ("Thématique Routes · immatriculations, permis, accidents, état du réseau routier et auto-écoles "
-            "(portail national des données du Togo)")
+SUBTITLE = "Thématique Routes · Togo · données du portail national, RGPH-5 2022"
 
 UNAVAILABLE = "Donnée indisponible"
 EMPTY = "Aucune donnée pour cette sélection"

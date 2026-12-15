@@ -62,6 +62,12 @@ def fr_num(value, decimals: int = 0) -> str:
     return f"{value:,.{decimals}f}".replace(",", " ").replace(".", ",")
 
 
+def plural(n, singular: str, plural_form: str | None = None) -> str:
+    """« 1 tronçon », « 20 tronçons », « 0 auto-école » : accord français (pluriel à partir de 2)."""
+    word = singular if abs(n) < 2 else (plural_form or singular + "s")
+    return f"{fr_num(n)} {word}"
+
+
 FLAGS: dict[str, dict[int, str]] = {}  # série → {année: type d'anomalie}, lu par les graphiques
 
 

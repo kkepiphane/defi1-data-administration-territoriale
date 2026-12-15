@@ -10,7 +10,7 @@ from dash import ALL, Input, Output, State, ctx, dcc, html, no_update
 from dash.dash_table.Format import Format, Group, Scheme
 
 from . import figures as fg, indicators as ind
-from .cleaning import fr_num
+from .cleaning import fr_num, plural
 from .geo import bbox_view
 from .config import ETAT_COLORS, ETAT_LABELS, ETATS, PERMIS, REGIONS, UNAVAILABLE
 from .layout import SAFETY_METRICS, VEHICLE_TYPES, VIEWS
@@ -43,20 +43,22 @@ def kpi(label, value, unit="", delta=None, good=None, foot=None, scope="nat", de
             tone = "good" if delta > 0 else "bad"
         sign = "+" if delta > 0 else ("−" if delta < 0 else "")
         d = html.Div([html.Span(arrow, className="arrow"),
-                      f"{sign}{fr_num(abs(delta), 1 if abs(delta) < 10 else 0)} {delta_unit}",
-                      html.Span(f" vs {delta_ref}" if delta_ref else "", className="delta-ref")],
+                      f"{sign}{fr_num(abs(delta), 1 if abs(delta) < 10 else 0)} {delta_unit}"],
                      className=f"kpi-delta {tone}")
     icon, tone = KPI_STYLE.get(label, ("fa-chart-simple", "grey"))
+    # L'écran garde valeur, libellé et évolution ; année, source et référence s'affichent au survol.
+    hover = " · ".join(t for t in [label, foot, f"évolution vs {delta_ref}" if d is not None and delta_ref else None,
+                                   "national" if scope == "nat" else "suit les filtres territoriaux"] if t)
     return html.Div([
         html.Div([
             val,
             html.Div([html.Span(label, className="kpi-label"),
                       html.Span(className=f"scope-dot {scope}", title="Indicateur national" if scope == "nat"
                                 else "Indicateur territorial (suit les filtres)")], className="kpi-top"),
-            d, html.Div(foot, className="kpi-foot") if foot else None,
+            d,
         ], className="kpi-text"),
         html.I(className=f"fa-solid {icon} kpi-icon", **{"aria-hidden": "true"}),
-    ], className=f"kpi kpi-{tone}")
+    ], className=f"kpi kpi-{tone}", title=hover)
 
 
 # Icône (Font Awesome) et teinte pastel de chaque indicateur, comme les cartes du géoportail
@@ -104,10 +106,10 @@ def insight_items(items):
     for it in items:
         label = {"danger": "Danger", "alerte": "Alerte", "ok": "Amélioration"}.get(it["niveau"], "Information")
         out.append(html.Div([
-            html.Div([html.Span(className=f"insight-dot {it['niveau']}"), html.Span(label, className="insight-level")],
-                     className="insight-top"),
-            html.P(it["texte"], className="insight-text"),
-        ], className="insight"))
+            html.Span(className=f"insight-dot {it['niveau']}", title=label),
+            html.P([html.B(it.get("fort", "")), " " + it.get("court", it["texte"])] if it.get("fort")
+                   else it["texte"], className="insight-text"),
+        ], className="insight", title=f"{label} — {it['texte']}"))
     return out
 
 
@@ -256,9 +258,12 @@ def register(app, data):
                   Input("tabs", "value"))
     def chips(years, region, pref_key, veh, perm, etat, tab):
         y = f"{years[0]}–{years[1]}"
-        items = [html.Span(["Période ", html.B(y)], className="chip")]
-        terr = pref_name.get(pref_key) and f"{pref_name[pref_key]} ({pref_region[pref_key]})" or region or "Togo entier"
-        items.append(html.Span(["Territoire ", html.B(terr)], className="chip" + (" on" if region or pref_key else "")))
+        items = []
+        if list(years) != [2010, years_full[1]]:
+            items.append(html.Span(["Période ", html.B(y)], className="chip on"))
+        if region or pref_key:
+            terr = pref_name.get(pref_key) and f"{pref_name[pref_key]} ({pref_region[pref_key]})" or region
+            items.append(html.Span(["Territoire ", html.B(terr)], className="chip on"))
         if veh and len(veh) < len(VEHICLE_TYPES):
             items.append(html.Span(["Véhicules ", html.B(f"{len(veh)} / {len(VEHICLE_TYPES)}")], className="chip on"))
         if perm and len(perm) < len(PERMIS):
@@ -289,6 +294,24 @@ def register(app, data):
 
     def scored(w):
         return ind.priority_scores(pref_all, w or ind.DEFAULT_WEIGHTS)
+
+    # Phrase-réponse de l'en-tête : le message à retenir en 3 secondes (national, suit les pondérations)
+    @app.callback(Output("hero-key", "children"), Input("weights", "data"))
+    def hero_key(w):
+        sc = scored(w)
+        high = sc[sc.priorite == "Élevée"].sort_values("score", ascending=False)
+        parts = []
+        if len(high):
+            names = ", ".join(high.prefecture.head(3)) + ("…" if len(high) > 3 else "")
+            parts += [html.B(f"{plural(len(high), 'préfecture')} à traiter en priorité"),
+                      f" : {names}"]
+        y, v = ind.last_valid(data.safety.deces)
+        if y:
+            parts += [" · ", html.B(f"{fr_num(v)} décès"), f" sur les routes en {y}"]
+        part = 100 * tr.Mauvais.sum() / tr.Total.sum() if tr.Total.sum() else np.nan
+        if not is_na(part):
+            parts += [" · ", html.B(f"{fr_num(part)} %"), " du réseau en mauvais état"]
+        return parts
 
     # ── Vue d'ensemble ────────────────────────────────────────────────────────────────
     @app.callback(
@@ -327,7 +350,7 @@ def register(app, data):
             k.append(kpi("Réseau en mauvais état", p.part_mauvais, "%", scope="ter", approx=True,
                          foot=f"{p.prefecture} · ≈ {fr_num(p.km_evalue_est)} km évalués (2020)"))
             k.append(kpi("Auto-écoles / 100 000 hab.", p.ae_100k, decimals=1, scope="ter",
-                         foot=f"{p.ae_n} auto-école(s) · moyenne nationale {fr_num(nat_ae_rate, 1)}"))
+                         foot=f"{plural(p.ae_n, 'auto-école')} · moyenne nationale {fr_num(nat_ae_rate, 1)}"))
         else:
             sub_tr = tr[tr.region == region] if region else tr
             km_eval = sub_tr.Total.sum()
@@ -343,15 +366,19 @@ def register(app, data):
         if pref_key:
             p = pref_all[pref_all.prefecture_key == pref_key].iloc[0]
             ins = ins[:2] + [{"niveau": "danger" if p.ae_n == 0 else "alerte",
-                              "texte": f"{p.prefecture} : {p.ae_n} auto-école(s) pour {fr_num(p.population)} hab. et "
+                              "texte": f"{p.prefecture} : {plural(p.ae_n, 'auto-école')} pour {fr_num(p.population)} hab. et "
                                        f"≈ {fr_num(p.part_mauvais)} % de son réseau évalué en mauvais état.",
+                              "fort": f"{p.prefecture} :",
+                              "court": f"{plural(p.ae_n, 'auto-école')} · "
+                                       f"≈ {fr_num(p.part_mauvais)} % du réseau en mauvais état",
                               "source": "Auto-écoles × RGPH-5 × état du réseau (estimation préfectorale)"}]
         sc = scored(w)
         sel = selected_keys(data, region, pref_key)
         fig_map = fg.priority_map(sc, data.pref_geojson, view_for(data, region, pref_key), sel, 470,
                                   data.region_geojson)
         high = sc[sc.priorite == "Élevée"].sort_values("score", ascending=False)
-        msg_map = (f"{len(high)} préfecture(s) en priorité élevée, dont {', '.join(high.prefecture.head(3))}."
+        msg_map = (f"{plural(len(high), 'préfecture')} en priorité élevée, dont "
+                   f"{', '.join(high.prefecture.head(3))}."
                    if len(high) else "Aucune préfecture en priorité élevée avec ces pondérations.")
         rank_scope = scope_pref(sc, region, None)
         fig_rank = fg.priority_bars(rank_scope, 12, sel)
@@ -400,11 +427,10 @@ def register(app, data):
             contrib = (iw.iloc[-1] - iw.iloc[0]).sort_values(ascending=False)
             total_gain = tot.iloc[-1] - tot.iloc[0]
             lead = contrib.index[0]
-            msg_stack = (f"De {int(iw.index[0])} à {int(iw.index[-1])}, les immatriculations passent de {fr_num(tot.iloc[0])} "
-                         f"à {fr_num(tot.iloc[-1])} ; « {lead} » pèse le plus dans la variation "
-                         f"({'+' if contrib.iloc[0] >= 0 else ''}{fr_num(contrib.iloc[0])}).")
+            msg_stack = (f"{fr_num(tot.iloc[0])} → {fr_num(tot.iloc[-1])} ({int(iw.index[0])}–{int(iw.index[-1])}), "
+                         f"surtout {lead.lower()} ({'+' if contrib.iloc[0] >= 0 else ''}{fr_num(contrib.iloc[0])}).")
             if total_gain == 0:
-                msg_stack = msg_stack.replace("pèse le plus dans la variation", "varie le plus")
+                msg_stack = msg_stack.replace("surtout", "variation la plus forte :")
         fig_share, msg_share = fg.share_line(iw)
         missing = [y for y in range(years[0], years[1] + 1) if 2007 <= y <= 2022 and (pw.empty or y not in pw.index)]
         fig_permis = fg.permis_stack(pw, pmode, flags, missing)
@@ -413,8 +439,8 @@ def register(app, data):
             last = pw.dropna(how="all").iloc[-1]
             if last.sum():
                 top = last.sort_values(ascending=False)
-                msg_permis = (f"En {int(pw.index[-1])}, « {top.index[0]} » représente {fr_num(100 * top.iloc[0] / last.sum())} % "
-                              f"des {fr_num(last.sum())} permis délivrés.")
+                msg_permis = (f"{top.index[0]} : {fr_num(100 * top.iloc[0] / last.sum())} % des "
+                              f"{fr_num(last.sum())} permis de {int(pw.index[-1])}.")
         imm_full = ind.immat_wide(data.immat, veh or None)
         fig_gap, msg_gap = fg.formation_gap(imm_full.loc[period(imm_full.index, years)] if not imm_full.empty else imm_full,
                                             pw, flags)
@@ -449,8 +475,7 @@ def register(app, data):
             return (k, e, "", fg.togo_unavailable(data.pref_geojson, view_for(data, None, None, 380, 300)), e, "", e, "", e, "", [], [])
         multi = fg.safety_multiples(s, flags)
         d = s.deces.dropna()
-        msg_multi = (f"{fr_num(s.accidents.sum())} accidents, {fr_num(s.blesses.sum())} blessés et {fr_num(d.sum())} décès "
-                     f"cumulés de {int(s.index[0])} à {int(s.index[-1])} ; décès au plus haut en {int(d.idxmax())} "
+        msg_multi = (f"{fr_num(d.sum())} décès de {int(s.index[0])} à {int(s.index[-1])} ; pic en {int(d.idxmax())} "
                      f"({fr_num(d.max())}).")
         label = metric_labels.get(metric, metric)
         dec = ind.SAFETY_DECIMALS.get(metric, 1)
@@ -465,7 +490,7 @@ def register(app, data):
 
         yrs = fg.years_ranking(s, metric, label, dec)
         worst = r.sort_values(ascending=False).head(3) if len(r) else r
-        msg_years = ("Années les plus critiques : " + ", ".join(f"{int(i)} ({fr_num(v, dec)})" for i, v in worst.items())
+        msg_years = (", ".join(f"{int(i)} ({fr_num(v, dec)})" for i, v in worst.items())
                      + ".") if len(worst) else ""
         xl = "Immatriculations de l'année" if xcol == "immatriculations" else "Deux-roues immatriculés"
         yl = "Accidents" if ycol == "accidents" else "Décès"
@@ -540,7 +565,7 @@ def register(app, data):
                               etats, layers or [], sel, mode, 620, data.road_hover, data.region_geojson)
         if mode == "formation":
             zero = sp[sp.ae_n == 0]
-            msg_map = (f"{len(zero)} préfecture(s) sans auto-école ({fr_num(zero.population.sum())} hab.) dans la sélection."
+            msg_map = (f"{plural(len(zero), 'préfecture')} sans auto-école ({fr_num(zero.population.sum())} hab.) dans la sélection."
                        if len(zero) else "Toutes les préfectures de la sélection ont au moins une auto-école.")
         else:
             msg_map = (f"{fr_num(pct('Mauvais'))} % du réseau évalué est en mauvais état et {fr_num(pct('Travaux'))} % en "
@@ -555,15 +580,15 @@ def register(app, data):
         ae_scope = scope_pref(sc, region, None)
         fig_ae = fg.ae_ranking(ae_scope, nat_ae_rate, sel, n=16)
         z = ae_scope[ae_scope.ae_n == 0]
-        msg_ae = (f"{len(z)} préfecture(s) sur {len(ae_scope)} n'ont aucune auto-école ; "
-                  f"{fr_num(100 * ae_scope.ae_n.max() / max(ae_scope.ae_n.sum(), 1))} % de l'offre est dans "
+        msg_ae = (f"{plural(len(z), 'préfecture')} sur {len(ae_scope)} sans auto-école ; "
+                  f"{fr_num(100 * ae_scope.ae_n.max() / max(ae_scope.ae_n.sum(), 1))} % de l'offre dans "
                   f"{ae_scope.sort_values('ae_n').iloc[-1].prefecture}.") if len(ae_scope) else ""
         # Matrice
         fig_mx = fg.cumul_matrix(ae_scope, sel)
         xm, ym = pref_all.ae_100k.median(), pref_all.part_mauvais.median()
         cum = ae_scope[(ae_scope.ae_100k <= xm) & (ae_scope.part_mauvais >= ym)].sort_values("score", ascending=False)
-        msg_mx = (f"{len(cum)} préfecture(s) cumulent réseau plus dégradé que la médiane et offre de formation sous la "
-                  f"médiane : {', '.join(cum.prefecture.head(5))}{'…' if len(cum) > 5 else ''}.") if len(cum) else \
+        msg_mx = (f"{len(cum)} {'préfecture cumule' if len(cum) < 2 else 'préfectures cumulent'} les deux : "
+                  f"{', '.join(cum.prefecture.head(5))}{'…' if len(cum) > 5 else ''}.") if len(cum) else \
             "Aucune préfecture de la sélection ne cumule les deux déficits."
         # Tronçons
         t = tr.copy()
@@ -585,7 +610,7 @@ def register(app, data):
                   "methode_attribution": "Rattachement"}
         cols = columns_for(out, {"Total": 1, "Bon": 1, "Moyen": 1, "Mauvais": 1, "Travaux": 1, "part_mauvais": 0}, labels)
         out = out.fillna({"region": "Non attribuée"})
-        msg_t = (f"{len(out)} tronçon(s) · {fr_num(out.Mauvais.sum())} km en mauvais état sur {fr_num(out.Total.sum())} km"
+        msg_t = (f"{plural(len(out), 'tronçon')} · {fr_num(out.Mauvais.sum())} km en mauvais état sur {fr_num(out.Total.sum())} km"
                  + (" (longueur totale des tronçons qui traversent la préfecture)." if pref_key else ".")
                  if len(out) else "Aucun tronçon ne correspond à la sélection (vérifiez le filtre État routier).")
         return (k, fig_map, msg_map, fig_state, msg_state, fig_ae, msg_ae, fig_mx, msg_mx, out.to_dict("records"), cols,
@@ -732,7 +757,8 @@ def register(app, data):
                 html.P([html.Span("Action ", className="reco-k"), x.action], className="reco-act"),
             ], className=f"reco reco-{PRIO_SLUG.get(x.priorite, 'na')}"))
         counts = r.priorite.value_counts()
-        msg = (f"{len(r)} recommandation(s) : {counts.get('Élevée', 0)} élevée(s), {counts.get('Moyenne', 0)} moyenne(s), "
+        msg = (f"{plural(len(r), 'recommandation')} : {plural(counts.get('Élevée', 0), 'élevée')}, "
+               f"{plural(counts.get('Moyenne', 0), 'moyenne')}, "
                f"{counts.get('À surveiller', 0)} à surveiller" + (f" — {pref_name.get(pref_key, region)}" if region or pref_key else ""))
         return cards, msg
 
@@ -775,7 +801,7 @@ def register(app, data):
         summary = [html.Div([html.Span(v, className="dq-v"), html.Span(l, className="dq-l")], className="dq-tile")
                    for v, l in tiles]
         msgs = {"inventaire": "Un fichier par ligne : rôle, période, clés géographiques, complétude, empreinte SHA-256.",
-                "controles": f"{ctrl.get('Conforme', 0)} conformes, {ctrl.get('Écart', 0)} écart(s), "
+                "controles": f"{plural(ctrl.get('Conforme', 0), 'conforme')}, {plural(ctrl.get('Écart', 0), 'écart')}, "
                              f"{ctrl.get('Information', 0)} pour information.",
                 "anomalies": "Valeurs atypiques, libellés erronés, manquants : aucune n'est supprimée.",
                 "journal": "Chaque transformation, dans l'ordre d'exécution du pipeline.",
@@ -872,7 +898,7 @@ def limitations(data) -> pd.DataFrame:
          "2013 traité comme manquant ; valeurs atypiques conservées et cerclées sur les graphiques"),
         ("État du réseau : photographie unique de 2020, par tronçon, sans localisation des sections",
          "Pas d'évolution de l'état ; l'état d'un segment est celui de l'ensemble de son tronçon",
-         f"Région : sommes exactes ; préfecture : estimation au prorata (« ≈ ») ; {len(nogeo)} tronçon(s) "
+         f"Région : sommes exactes ; préfecture : estimation au prorata (« ≈ ») ; {plural(len(nogeo), 'tronçon')} "
          f"({fr_num(nogeo.Total.sum())} km) non cartographiés"),
         ("Exports routes et auto-écoles incomplets par rapport à leur dictionnaire",
          "Praticabilité, zones inondables, dates de collecte, dates de création des auto-écoles indisponibles",

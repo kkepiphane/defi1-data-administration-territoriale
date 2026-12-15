@@ -61,7 +61,11 @@ h1, h2, h3, h4 { color: var(--ink); }
 .hero-logo { height: 48px; width: auto; flex: 0 0 auto; }
 .hero-text { min-width: 0; flex: 1 1 360px; }
 .hero h1 { margin: 0; font-size: 22px; font-weight: 800; color: var(--ink); }
-.hero-sub { margin: 4px 0 0; font-size: 14px; font-weight: 500; color: var(--ink-2); }
+.hero-key { margin: 6px 0 0; font-size: 15px; line-height: 1.45; color: var(--ink-2); }
+.hero-key b { color: var(--ink); font-weight: 800; }
+.hero-key:empty { display: none; }
+.hero-sub { margin: 4px 0 0; font-size: 12.5px; font-weight: 500; color: var(--muted); }
+.kpi { cursor: help; }
 .btn.btn-details { background: var(--teal); color: #FFFFFF; border-color: var(--teal); padding: 9px 16px; font-size: 16px;
   font-weight: 600; border-radius: 8px; box-shadow: 0 2px 4px rgba(0, 0, 0, .1); }
 .btn.btn-details:hover { background: var(--teal-dark); border-color: var(--teal-dark); color: #FFFFFF; }
@@ -214,14 +218,15 @@ html.embed-mode .footer { display: none; }
 
 /* ── Alertes ───────────────────────────────────────────────────────────────────────── */
 .insights { display: flex; flex-direction: column; gap: 10px; }
-.insight { padding: 12px 14px; border-radius: 12px; background: #F8F9FA; border: 1px solid var(--soft); }
-.insight-top { display: flex; align-items: center; gap: 7px; margin-bottom: 6px; flex-wrap: wrap; }
-.insight-dot { width: 8px; height: 8px; border-radius: 50%; flex: 0 0 auto; }
+.insight { display: flex; align-items: baseline; gap: 9px; padding: 10px 12px; border-radius: 10px; background: #F8F9FA;
+  border: 1px solid var(--soft); cursor: help; }
+.insight-dot { width: 9px; height: 9px; border-radius: 50%; flex: 0 0 auto; transform: translateY(-1px); }
 .insight-dot.danger { background: var(--red); }
 .insight-dot.alerte { background: var(--orange); }
 .insight-dot.ok { background: var(--green); }
 .insight-level { font-size: 11px; font-weight: 700; color: var(--ink); text-transform: uppercase; letter-spacing: .05em; }
-.insight-text { margin: 0; font-size: 13px; line-height: 1.5; color: var(--ink); font-weight: 500; }
+.insight-text { margin: 0; font-size: 13px; line-height: 1.45; color: var(--ink-2); }
+.insight-text b { color: var(--ink); font-weight: 800; }
 .insight-src { margin: 6px 0 0; font-size: 10.5px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
 
 /* ── Encart « donnée indisponible » ────────────────────────────────────────────────── */

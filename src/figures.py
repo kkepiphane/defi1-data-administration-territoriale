@@ -8,7 +8,7 @@ import pandas as pd
 import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 
-from .cleaning import fr_num
+from .cleaning import fr_num, plural
 from .config import (PRIMARY, PRIMARY_LIGHT, SLATE, EMPTY, ETAT_COLORS, ETAT_LABELS, ETATS, FAMILLE_COLORS, FONT, GREEN, GREY, GREY_LIGHT,
                      GRID, INK, INK_2, LINE, MUTED, ORANGE, PERMIS_COLORS, YELLOW, RED, SEQ_SLATE, SEQ_RED, SURFACE)
 
@@ -139,10 +139,9 @@ def overview_index(safety: pd.DataFrame, immat_tot: pd.Series, years, flags: dic
     def pct(v):
         v = v - 100
         return f"{'+' if v >= 0 else '−'}{fr_num(abs(v))} %"
-    msg = (f"De {base} à {int(idx.index[-1])} : immatriculations {pct(last['Immatriculations'])}, accidents "
+    # Le choix de l'année de base (année atypique écartée) est expliqué dans la note « Détails ».
+    msg = (f"Depuis {base} : immatriculations {pct(last['Immatriculations'])}, accidents "
            f"{pct(last['Accidents'])}, décès {pct(last['Décès'])}.")
-    if skipped:
-        msg += f" Base {base} : {', '.join(map(str, skipped))} écarté (valeur d'accidents atypique)."
     return fig, msg
 
 
@@ -250,8 +249,7 @@ def share_line(w: pd.DataFrame, fam: str = "Deux-roues") -> tuple[go.Figure, str
     fig.update_yaxes(range=[0, 100], ticksuffix=" %", dtick=25)
     fig.update_xaxes(dtick=3 if len(share) > 8 else 1)
     y0, y1 = share.index[0], share.index[-1]
-    return fig, (f"Les deux-roues représentent {fr_num(share.iloc[-1])} % des immatriculations en {y1}, contre "
-                 f"{fr_num(share.iloc[0])} % en {y0}.")
+    return fig, f"{fr_num(share.iloc[-1])} % des immatriculations en {y1} ({fr_num(share.iloc[0])} % en {y0})."
 
 
 def permis_stack(w: pd.DataFrame, mode: str, flags: dict, missing_years: list[int]) -> go.Figure:
@@ -306,7 +304,9 @@ def formation_gap(imm: pd.DataFrame, per: pd.DataFrame, flags: dict) -> tuple[go
     fig = make_subplots(rows=len(series), cols=1, subplot_titles=[s[1] for s in series], vertical_spacing=0.2,
                         shared_xaxes=True)
     msgs = []
+    shorts = {"A · Moto": "permis A pour 100 deux-roues", "B · Véhicule léger": "permis B pour 100 voitures"}
     for i, (cat, label, color, r) in enumerate(series, start=1):
+        short = shorts.get(cat, label)
         fig.add_trace(go.Scatter(x=r.index, y=r, name=label, mode="lines+markers", line=dict(color=color, width=2),
                                  marker=dict(size=6, color=color, line=dict(color=SURFACE, width=1.5)),
                                  hovertemplate=f"<b>{label}</b><br>%{{x}} : %{{y:.1f}}<extra></extra>", showlegend=False),
@@ -319,7 +319,7 @@ def formation_gap(imm: pd.DataFrame, per: pd.DataFrame, flags: dict) -> tuple[go
         fig.add_hline(y=med, line=dict(color=GREY, width=1), row=i, col=1,
                       annotation=dict(text=f"médiane {fr_num(med, 1)}", font=dict(size=10.5, color=INK_2),
                                       xanchor="right", x=1, yanchor="bottom"))
-        msgs.append(f"{label} : {fr_num(med, 1)} en médiane")
+        msgs.append(f"{fr_num(med, 1)} {short}")
     theme(fig, 150 * len(series) + 40, legend=False, margin=dict(l=8, r=12, t=26, b=8))
     for a in fig.layout.annotations:
         if a.text in [s[1] for s in series]:
@@ -327,7 +327,7 @@ def formation_gap(imm: pd.DataFrame, per: pd.DataFrame, flags: dict) -> tuple[go
             a.xanchor, a.x = "left", 0
     fig.update_yaxes(rangemode="tozero", nticks=4)
     fig.update_xaxes(dtick=3)
-    return fig, " · ".join(msgs) + " (années de la période)."
+    return fig, " · ".join(msgs) + " (médianes)."
 
 
 def cylindree(df: pd.DataFrame, years) -> go.Figure:
@@ -471,8 +471,9 @@ def road_map(roads: pd.DataFrame, lines: list, ae: pd.DataFrame, pref: pd.DataFr
         fig.add_trace(go.Choroplethmap(
             geojson=geojson, locations=d.prefecture_key, z=d.ae_100k.clip(upper=4), featureidkey="id", colorscale=cs,
             zmin=0, zmax=4, marker=dict(line=dict(color=SURFACE, width=0.8), opacity=0.8),
-            customdata=np.stack([d.prefecture, d.region, d.ae_n, d.ae_txt, d.population], axis=1),
-            hovertemplate="<b>%{customdata[0]}</b> · %{customdata[1]}<br>%{customdata[2]} auto-école(s)<br>"
+            customdata=np.stack([d.prefecture, d.region, d.ae_n.map(lambda n: plural(n, "auto-école")), d.ae_txt,
+                                 d.population], axis=1),
+            hovertemplate="<b>%{customdata[0]}</b> · %{customdata[1]}<br>%{customdata[2]}<br>"
                           "%{customdata[3]} pour 100 000 hab.<br>Population 2022 : %{customdata[4]:,.0f}<extra></extra>",
             colorbar=dict(title=dict(text="Auto-écoles<br>/ 100 000 hab.", font=dict(size=10.5, color=MUTED)),
                           thickness=10, len=0.45, x=0.99, xanchor="right", y=0.72, outlinewidth=0,
@@ -578,8 +579,9 @@ def ae_ranking(pref: pd.DataFrame, nat_rate: float, selected=None, n: int = 16) 
         y=ylab, x=d.ae_100k.where(d.ae_100k > 0, 0.04), orientation="h",
         marker=dict(color=colors, line=dict(color=INK, width=lines)),
         text=labels, textposition="outside", textfont=dict(size=10.5, color=INK_2), cliponaxis=False,
-        customdata=np.stack([d.region, d.ae_n, d.population, d.prefecture_key, d.ae_100k], axis=1),
-        hovertemplate="<b>%{y}</b> (%{customdata[0]})<br>%{customdata[1]} auto-école(s) pour %{customdata[2]:,.0f} hab."
+        customdata=np.stack([d.region, d.ae_n.map(lambda n: plural(n, "auto-école")), d.population, d.prefecture_key,
+                             d.ae_100k], axis=1),
+        hovertemplate="<b>%{y}</b> (%{customdata[0]})<br>%{customdata[1]} pour %{customdata[2]:,.0f} hab."
                       "<br><b>%{customdata[4]:.2f}</b> pour 100 000 hab.<extra></extra>"))
     fig.add_vline(x=nat_rate, line=dict(color=INK, width=1), opacity=0.7,
                   annotation=dict(text=f"moyenne nationale {fr_num(nat_rate, 1)}", font=dict(size=10.5, color=INK_2),

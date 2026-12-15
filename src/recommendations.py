@@ -7,7 +7,7 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-from .cleaning import fr_num
+from .cleaning import fr_num, plural
 
 PRIORITY_ORDER = {"Élevée": 0, "Moyenne": 1, "À surveiller": 2}
 CATEGORIES = ["Urgence", "Formation", "Infrastructures", "Gouvernance des données"]
@@ -83,7 +83,7 @@ def build_recommendations(d) -> pd.DataFrame:
         recs.append(_rec(
             "Formation", f"{r.prefecture} ({r.region})", "Préfecture",
             "Offre de formation très faible",
-            f"{r.ae_n} auto-école(s) pour {fr_num(r.population)} hab. ({fr_num(r.ae_100k, 2)} pour 100 000 hab. ; "
+            f"{plural(r.ae_n, 'auto-école')} pour {fr_num(r.population)} hab. ({fr_num(r.ae_100k, 2)} pour 100 000 hab. ; "
             f"1 pour {fr_num(r.hab_par_ae)} hab.)",
             "Accompagner l'installation d'une auto-école supplémentaire (agrément, accès au foncier)",
             "Moyenne" if r.population >= 150_000 else "À surveiller", "Auto-écoles × RGPH-5"))
@@ -161,7 +161,7 @@ def build_recommendations(d) -> pd.DataFrame:
          "Publier le parc en circulation par catégorie et par région pour calculer des taux par véhicule", "Élevée"),
         ("État du réseau figé en 2020 et non géolocalisé",
          "Une seule photographie (2020), par tronçon sans localisation des sections dégradées ; "
-         f"{len(nogeo)} tronçon(s) ({fr_num(nogeo.Total.sum())} km) sans géométrie appariable",
+         f"{plural(len(nogeo), 'tronçon')} ({fr_num(nogeo.Total.sum())} km) sans géométrie appariable",
          "Relevé annuel de l'état par section géolocalisée (PK début / PK fin) avec le même identifiant que la base "
          "des routes classées", "Moyenne"),
         ("Champs du dictionnaire absents des exports",
