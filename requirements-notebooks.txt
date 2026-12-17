@@ -1,0 +1,7 @@
+# Notebooks de la démarche (notebooks/) — non nécessaires au tableau de bord ni à l'image Docker.
+-r requirements.txt
+jupyter>=1.0
+nbconvert>=7.16
+ipykernel>=6.29
+nbformat>=5.10
+matplotlib>=3.8

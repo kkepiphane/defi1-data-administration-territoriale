@@ -86,26 +86,44 @@ Les options passent aussi par les scripts : `demarrer_windows.bat --port 8060`.
 
 ## Utilisation
 
-- **Barre de filtres (haut)** : filtres globaux (période, région, préfecture, type de véhicule, catégorie de
-  permis, état routier) appliqués à toutes les vues, et bouton « Réinitialiser ».
-- **En-tête** : titre, bouton **« Détails »** (note méthodologique : contexte, indicateurs, sources, constats,
-  recommandations, choix techniques) ; sous les filtres, rappel des filtres actifs.
-- **Indicateurs** : cartes colonne de gauche ; ● national, ○ territorial (suit les filtres).
-- **Onglets** : les cinq vues ci-dessous.
-- **Clic sur une préfecture** (carte ou graphique) : filtre tout le tableau de bord ; clic sur une route :
-  détail du tronçon.
-- **Exports** : bouton « Exporter CSV » sur les tableaux ; icône appareil photo au survol d'un graphique pour
-  l'enregistrer en PNG.
-- **Liens directs** : `http://127.0.0.1:8050/?vue=reseau&region=Kara` ouvre une vue déjà filtrée
-  (`vue` = `overview`, `mobilite`, `securite`, `reseau`, `reco`).
+Une **page unique**, disposée comme les cas d'usage du géoportail :
 
-| Vue | Contenu |
+| Zone | Contenu |
 |---|---|
-| Vue d'ensemble | KPI, évolution comparée, alertes, carte des priorités |
-| Mobilité et permis | Immatriculations par catégorie, permis par catégorie |
-| Sécurité routière | Accidents, blessés, décès, taux, années critiques |
-| Réseau routier et formation | Carte des tronçons, état par région, auto-écoles, comparaison de régions |
-| Recommandations et qualité | Recommandations priorisées, contrôles qualité, méthodologie |
+| Carte titre | Titre, phrase-réponse (préfectures prioritaires, décès, réseau dégradé), bouton **« Détails »** et plein écran |
+| Filtres | **Région** et **Préfecture** (« Toutes » par défaut) |
+| Colonne gauche | 4 indicateurs : décès sur les routes, réseau en mauvais état, auto-écoles pour 100 000 hab., préfectures en priorité élevée (ou score de la préfecture choisie) ; **top 10 des préfectures prioritaires** avec score coloré |
+| Colonne centrale | Accidents et décès par an (national) ; état du réseau routier par région |
+| Colonne droite | Carte : **Priorité**, **État des routes** ou **Auto-écoles** |
+
+- **Clic sur une préfecture** de la carte ou sur une région du graphique du réseau : filtre toute la page.
+- **Survol** d'un indicateur : année, source et référence de l'évolution.
+- **« Détails »** : contexte, indicateurs et formules, sources, constats, recommandations, méthode de rattachement,
+  limites des données, choix techniques et liste des notebooks.
+- **Liens directs** : `http://127.0.0.1:8050/?region=Kara` ou `?prefecture=KOZAH` ouvre la page déjà filtrée.
+
+## Notebooks : la démarche pas à pas
+
+Le dossier `notebooks/` retrace toute l'étude, du fichier brut aux recommandations. Chaque notebook appelle le
+code du tableau de bord (`src/`) : les chiffres sont identiques, et des cellules de vérification le prouvent.
+Ils sont livrés **exécutés**, avec une copie **HTML lisible sans Python** dans `notebooks/html/`.
+
+| Notebook | Contenu |
+|---|---|
+| `01_inventaire_et_qualite` | Sources, inventaire des fichiers et variables, empreintes SHA-256, contrôles, anomalies, limites |
+| `02_nettoyage_et_preparation` | Chaque transformation (libellés, manquants, population, auto-écoles, état des routes), rattachement territorial des tronçons, journal |
+| `03_indicateurs` | Définition et calcul pas à pas de chaque indicateur, vérifiés contre le tableau de bord |
+| `04_analyses_et_resultats` | Motorisation, permis, sécurité routière, état du réseau, auto-écoles, cartes, croisement territorial |
+| `05_priorisation_et_recommandations` | Score de priorité, calcul détaillé, sensibilité aux pondérations, recommandations, vérification finale |
+
+Pour les réexécuter :
+
+```
+pip install -r requirements-notebooks.txt
+cd notebooks
+jupyter nbconvert --to notebook --execute --inplace 0*.ipynb
+jupyter nbconvert --to html --output-dir html 0*.ipynb
+```
 
 ## Charte graphique
 
@@ -134,7 +152,7 @@ Ou avec Docker : `docker build -t securite-routiere-togo .` puis `docker run -p 
 - **Sous-chemin** (ex. `https://…/securite-routiere/`) : définir `DASH_URL_BASE_PATHNAME=/securite-routiere/`
   (ou `DASH_REQUESTS_PATHNAME_PREFIX` si le proxy retire le préfixe).
 - **Intégration dans le portail (iframe)** : même convention que le géoportail — `?header=false` masque la
-  carte titre (le portail affiche la sienne) ; les filtres restent visibles (ex. `…/?header=false&vue=reseau`).
+  carte titre (le portail affiche la sienne) ; les filtres restent visibles (ex. `…/?header=false&region=Kara`).
 - Les données sont préparées au démarrage (quelques secondes) ; aucun accès en écriture n'est nécessaire si
   `data/processed/` est présent.
 
@@ -156,11 +174,12 @@ demarrer_windows.bat      démarrage Windows
 demarrer_macos.command    démarrage macOS
 demarrer_linux.sh         démarrage Linux
 src/                      chargement, nettoyage, géographie, indicateurs, graphiques, interface
-assets/                   style (charte rouge), mode intégration, armoiries
+notebooks/                démarche pas à pas (.ipynb exécutés) et copies HTML (notebooks/html/)
+assets/                   style (charte du portail), mode intégration, armoiries
 data/                     sources, référentiel géographique, tables traitées
 tests/                    tests
 ```
 
-Tests : `python tests/test_dashboard.py`
+Tests : `python -m pytest -q` (ou `python tests/test_dashboard.py`)
 
 Méthodologie détaillée : [RAPPORT_METHODOLOGIQUE.md](RAPPORT_METHODOLOGIQUE.md)

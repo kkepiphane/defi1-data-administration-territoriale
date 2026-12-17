@@ -258,3 +258,45 @@ def insights(safety: pd.DataFrame, immat_w: pd.DataFrame, permis_w: pd.DataFrame
                     "fort": f"{fr_num(part)} %", "court": court,
                     "source": "État du réseau 2020 × auto-écoles × RGPH-5"})
     return out[:3]
+
+
+# ── Limites des données (tableau repris dans la note « Détails » et le notebook 01) ──────────
+
+def limitations(data) -> pd.DataFrame:
+    tr = data.troncons
+    nogeo = tr[~tr.geolocalise]
+    flags = data.meta.get("flags", {})
+    permis_flags = ", ".join(f"{k.split(' · ')[0]} {y}" for k, v in flags.items() if " · " in k for y in v)
+    in_seg = 100 * data.roads.dans_prefecture_declaree.mean()
+    in_ae = 100 * data.auto_ecoles.dans_prefecture_declaree.mean()
+    rows = [
+        ("Accidents, blessés, décès publiés au niveau national uniquement (2010–2022), sans lieu ni date fine",
+         "Impossible d'identifier les régions, préfectures, tronçons ou mois les plus accidentogènes",
+         "Analyses de sécurité nationales et annuelles ; carte des taux affichée en gris « indisponible » ; "
+         "mortalité exclue du score territorial"),
+        ("Immatriculations publiées en flux annuel, sans parc en circulation ni ventilation régionale",
+         "Les taux « pour 10 000 véhicules » ne mesurent pas un risque par véhicule en circulation",
+         "Ratio calculé sur les immatriculations de l'année et libellé comme tel ; pas de comparaison régionale"),
+        (f"Permis : 2013 manquant (publié 0) ; valeurs atypiques ou ruptures ({permis_flags})",
+         "Tendances de long terme fragiles pour certaines catégories",
+         "2013 traité comme manquant ; valeurs atypiques conservées et cerclées sur les graphiques"),
+        ("État du réseau : photographie unique de 2020, par tronçon, sans localisation des sections",
+         "Pas d'évolution de l'état ; l'état d'un segment est celui de l'ensemble de son tronçon",
+         f"Région : sommes exactes ; préfecture : estimation au prorata (« ≈ ») ; {plural(len(nogeo), 'tronçon')} "
+         f"({fr_num(nogeo.Total.sum())} km) non cartographiés"),
+        ("Exports routes et auto-écoles incomplets par rapport à leur dictionnaire",
+         "Praticabilité, zones inondables, dates de collecte, dates de création des auto-écoles indisponibles",
+         "Indicateur « routes praticables » remplacé par l'état du réseau ; pas d'évolution de l'offre de formation"),
+        ("Population : un seul millésime (RGPH-5 2022)",
+         "Les taux territoriaux utilisent la population 2022 ; les séries annuelles utilisent la population "
+         "implicite du taux publié",
+         "Dénominateurs documentés pour chaque indicateur (onglet Méthodologie)"),
+        ("Auto-écoles : recensement à date (export janvier 2025), statut d'agrément déclaré",
+         "Aucune information sur la capacité, le nombre d'élèves ou les taux de réussite",
+         "Indicateur d'accès (nombre pour 100 000 hab.) et part non agréée uniquement"),
+        ("Limites administratives OCHA 2021 (source externe), Lomé Commune distincte de Golfe",
+         "Superficies et contours approximatifs pour les préfectures récentes",
+         f"Lomé Commune fusionnée avec Golfe (comme le RGPH-5) ; {fr_num(in_seg, 1)} % des segments et "
+         f"{fr_num(in_ae, 1)} % des auto-écoles tombent dans leur préfecture déclarée"),
+    ]
+    return pd.DataFrame(rows, columns=["limite", "consequence", "traitement"])

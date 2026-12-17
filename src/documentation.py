@@ -1,8 +1,18 @@
 """Note « Détails » : documentation affichée dans le tableau de bord, sur le modèle des fiches du géoportail
-(contexte, indicateurs, sources, constats, recommandations, choix techniques)."""
+(contexte, indicateurs, sources, constats, recommandations, méthode, limites, choix techniques, notebooks)."""
 from __future__ import annotations
 
 from dash import html
+
+from .indicators import limitations
+
+NOTEBOOKS = [
+    ("01_inventaire_et_qualite", "sources, fichiers, variables, complétude, contrôles qualité et anomalies"),
+    ("02_nettoyage_et_preparation", "chaque transformation des données, avant / après, et rattachement territorial"),
+    ("03_indicateurs", "définition, formule et calcul pas à pas de chaque indicateur, vérifications croisées"),
+    ("04_analyses_et_resultats", "motorisation, permis, sécurité routière, état du réseau, auto-écoles, croisements"),
+    ("05_priorisation_et_recommandations", "score de priorité, sensibilité aux pondérations, recommandations"),
+]
 
 INDICATOR_DEFS = [
     ("Immatriculations", "Nombre de véhicules immatriculés dans l'année (flux), par type ; total = somme des types "
@@ -40,6 +50,9 @@ def _items(pairs):
 
 def documentation(data):
     n_roads, n_ae = len(data.roads), len(data.auto_ecoles)
+    m = data.troncons.methode_attribution.value_counts()
+    code_geo = data.controles.set_index("controle").resultat.get(
+        "Région du code = région des géométries appariées", "—")
     return [
         _section("Contexte et objectifs", html.P(
             "Le Togo voit son parc motorisé croître rapidement, porté par les deux-roues, alors que l'accidentalité "
@@ -71,28 +84,52 @@ def documentation(data):
                                   "pas à elle seule l'accidentalité."),
             ("Réseau", "la Centrale et les Plateaux ont la plus forte part de réseau en mauvais état ; plusieurs "
                        "routes nationales sont dégradées sur la quasi-totalité de leur longueur."),
-        ]), html.P("Les valeurs exactes sont affichées et recalculées dans chaque vue.", className="muted")),
+        ]), html.P("Chiffres détaillés et graphiques : notebook 04.", className="muted")),
         _section("Recommandations et perspectives", html.Ul([
             html.Li("Contrôles (vitesse, alcool, casque) et chaîne de secours sur les axes nationaux."),
             html.Li("Campagne de permis moto ; antennes et sessions mobiles d'auto-écoles agréées dans les préfectures "
                     "non couvertes."),
             html.Li("Entretien prioritaire des tronçons les plus dégradés et programmes régionaux (Centrale, Plateaux)."),
             html.Li("Géocoder les accidents et publier le parc roulant par région pour affiner la priorisation."),
-        ]), html.P("Liste complète, filtrable et exportable : vue « Recommandations et qualité ».", className="muted")),
+        ]), html.P(f"{len(data.recommandations)} recommandations, chacune justifiée par un indicateur : notebook 05 "
+                   "et data/processed/recommandations.csv.", className="muted")),
         _section("Choix techniques", _items([
             ("Technologie", "Python 3 — Dash et Plotly pour l'interface et les graphiques, pandas et GeoPandas pour "
                             "le traitement ; aucune solution propriétaire."),
             ("Reproductibilité", "les fichiers sources ne sont jamais modifiés ; nettoyage, contrôles et indicateurs "
-                                 "sont recalculés à chaque lancement et journalisés (onglet Qualité des données)."),
-            ("Interactivité", "filtres croisés (période, région, préfecture, véhicule, permis, état), sélection par "
-                              "clic sur les cartes, pondération du score ajustable, exports CSV."),
+                                 "sont recalculés à chaque lancement et journalisés (notebooks 01 et 02)."),
+            ("Interactivité", "une page unique au gabarit du portail : filtres Région et Préfecture, clic sur la carte "
+                              "ou sur le graphique du réseau pour filtrer, trois couches de carte (priorité, état des "
+                              "routes, auto-écoles), plein écran."),
             ("Charte", "gabarit et couleurs du géoportail (cartes indicateurs pastel, bouton Détails #005566, police "
                        "Century Gothic) ; thématique Routes : rouge pour la gravité et la série principale, niveaux "
                        "vert / jaune / rouge et cartes en dégradé jaune → rouge."),
-            ("Limites", "accidents publiés au niveau national seulement ; un seul relevé d'état des routes (2020) ; "
-                        "taux « pour 10 000 véhicules » fondés sur les immatriculations de l'année ; dans le graphique "
-                        "des indices (base 100), l'année de base saute 2010, dont la valeur d'accidents est atypique."),
         ])),
+        _section("Méthode : rattachement territorial des tronçons", html.Ol([
+            html.Li(f"Code régional dans le libellé (TGR + M/P/C/K/S) — {m.get('Code régional du libellé', 0)} tronçons."),
+            html.Li("Sinon, appariement aux géométries : nom normalisé quasi identique (similarité ≥ 0,92), ou nom proche "
+                    f"(≥ 0,60) et longueur concordante à ± 5 % — {m.get('Géométrie appariée', 0)} tronçons."),
+            html.Li("Sinon, toponymes du libellé retrouvés dans la nomenclature RGPH-5 — "
+                    f"{m.get('Toponymes (RGPH-5)', 0)} tronçons ; non attribués : {m.get('Non attribué', 0)}."),
+            html.Li(f"Contrôle : région du code = région des géométries appariées pour {code_geo}."),
+        ])),
+        _section("Principes de traitement", html.Ul([
+            html.Li("Aucune valeur observée n'est modifiée : seuls des libellés (coquilles) et le codage des manquants "
+                    "sont corrigés, et chaque opération est journalisée."),
+            html.Li("Les valeurs atypiques sont signalées (cercles sur les graphiques), jamais supprimées ni lissées."),
+            html.Li("Le Grand Lomé (Golfe, Agoè-Nyivé) est rattaché à la région Maritime, comme dans les bases routes "
+                    "et auto-écoles ; il reste distinct au niveau préfectoral."),
+            html.Li("Le pipeline est rejouable : python app.py --rebuild régénère data/processed/ à l'identique."),
+        ])),
+        _section("Limites des données", html.Table([
+            html.Thead(html.Tr([html.Th("Limite"), html.Th("Conséquence"), html.Th("Traitement")])),
+            html.Tbody([html.Tr([html.Td(r.limite, className="strong"), html.Td(r.consequence), html.Td(r.traitement)])
+                        for r in limitations(data).itertuples()]),
+        ], className="tbl")),
+        _section("Notebooks : la démarche pas à pas", html.P(
+            "Le dossier notebooks/ retrace toute l'étude, du fichier brut aux recommandations. Chaque notebook est "
+            "livré exécuté (.ipynb) et en version lisible sans Python (notebooks/html/) :"),
+            html.Ul([html.Li([html.B(f"{n}.ipynb"), f" — {d}"]) for n, d in NOTEBOOKS])),
     ]
 
 

@@ -17,8 +17,7 @@ from dash._callback_context import context_value  # noqa: E402
 from dash._utils import AttributeDict  # noqa: E402
 
 from app import create_app  # noqa: E402
-from src.config import ETATS, PERMIS, REGIONS  # noqa: E402
-from src.layout import VEHICLE_TYPES  # noqa: E402
+from src.config import REGIONS  # noqa: E402
 from src.loading import locate, read_raw, sha256  # noqa: E402
 from src.pipeline import build  # noqa: E402
 
@@ -32,6 +31,14 @@ def cb(output_prefix: str):
         if k.lstrip(".").startswith(output_prefix):
             return v["callback"].__wrapped__
     raise KeyError(output_prefix)
+
+
+def cb_input(input_id: str):
+    """Fonction Python d'un callback, retrouvée par l'un de ses déclencheurs (sorties partagées)."""
+    for v in APP.callback_map.values():
+        if any(i["id"] == input_id for i in v["inputs"]):
+            return v["callback"].__wrapped__
+    raise KeyError(input_id)
 
 
 def with_trigger(prop_id: str, value=None):
@@ -82,82 +89,55 @@ def test_controls_and_scores():
     assert DATA.recommandations.indicateur.str.len().min() > 10  # chaque recommandation cite un indicateur
 
 
-# ── Interface : aucun filtre ne doit casser l'interface ──────────────────────────────────
+# ── Interface (page unique) : aucune combinaison ne doit casser la page ─────────────────
 
-YEAR_CASES = [[1990, 2022], [2010, 2022], [1990, 2005], [2013, 2013], [2022, 2022]]
-TERR_CASES = [(None, None), ("Kara", None), ("Maritime", "GOLFE"), ("Centrale", "MO"), ("Plateaux", "DANYI")]
-
-
-def test_overview_all_filters():
-    f = cb("ov-kpis")
-    for years, (reg, pref), veh, perm in itertools.product(YEAR_CASES, TERR_CASES, [VEHICLE_TYPES, [], ["Camions"]],
-                                                           [PERMIS, []]):
-        out = f(years, reg, pref, veh, perm, {"etat": 40, "formation": 35, "desserte": 25})
-        assert len(out) == 8
-        for o in out:
-            if isinstance(o, go.Figure):
-                o.to_dict()
+TERR_CASES = [(None, None), ("Kara", None), ("Maritime", "GOLFE"), ("Centrale", "MO"), ("Plateaux", "DANYI"),
+              ("Savanes", "OTI")] + [(r, None) for r in REGIONS]
 
 
-def test_mobilite_all_filters():
-    f = cb("mob-kpis")
-    for years, veh, perm, mode in itertools.product(YEAR_CASES, [VEHICLE_TYPES, [], ["Deux-roues"], ["Voitures"]],
-                                                    [PERMIS, [], ["A · Moto"]], ["volume", "part"]):
-        out = f(years, veh, perm, mode, mode)
-        assert len(out) == 10
+def test_summary_all_territories():
+    f = cb("kpis.children")
+    for reg, pref in TERR_CASES:
+        kpis, top10, sub, fig_safety, fig_state = f(reg, pref)
+        assert len(kpis) == 4 and sub
+        for fig in (fig_safety, fig_state):
+            assert isinstance(fig, go.Figure)
+            fig.to_dict()
+    # Toutes les préfectures une par une
+    for key, reg in zip(DATA.pref.prefecture_key, DATA.pref.region):
+        assert len(f(reg, key)[0]) == 4
 
 
-def test_securite_all_filters():
-    f = cb("saf-kpis")
-    for years, metric, x, y in itertools.product(YEAR_CASES, ["taux_deces_100k", "accidents_10k_immat",
-                                                              "deces_100_accidents"],
-                                                 ["immatriculations", "immat_deux_roues"], ["accidents", "deces"]):
-        out = f(years, metric, x, y)
-        assert len(out) == 12
+def test_map_all_modes():
+    f = cb("g-map.figure")
+    for (reg, pref), mode in itertools.product(TERR_CASES, ["priorite", "reseau", "formation"]):
+        fig = f(reg, pref, mode)
+        assert isinstance(fig, go.Figure) and len(fig.data) > 0
 
 
-def test_reseau_all_filters():
-    f = cb("net-kpis")
-    for (reg, pref), etats, mode, layers, smode in itertools.product(
-            TERR_CASES + [("Savanes", "OTI")], [ETATS, [], ["Mauvais"]], ["reseau", "formation"],
-            [["routes", "ae"], []], ["part", "km"]):
-        out = f(reg, pref, etats, mode, layers, smode, {"etat": 0, "formation": 0, "desserte": 100})
-        assert len(out) == 12
+def test_top10_matches_scores():
+    f = cb("kpis.children")
+    _, top10, *_ = f(None, None)
+    rows = top10.children[1].children
+    assert len(rows) == 10
+    expected = DATA.pref.dropna(subset=["score"]).sort_values("score", ascending=False).prefecture.head(10).tolist()
+    shown = [r.children[1].children[0].children for r in rows]
+    assert shown == expected
 
 
 def test_controller_and_clicks():
     ctrl = cb("f-region.value...f-pref.value...f-pref.options")
     with_trigger("f-pref.value", "KOZAH")
-    region, pref, opts, *_ = ctrl(None, "KOZAH", 0)
+    region, pref, opts = ctrl(None, "KOZAH")
     assert region == "Kara" and pref == "KOZAH" and len(opts) == 7
     with_trigger("f-region.value", "Savanes")
-    region, pref, *_ = ctrl("Savanes", "KOZAH", 0)
+    region, pref, _ = ctrl("Savanes", "KOZAH")
     assert region == "Savanes" and pref is None  # préfecture hors région effacée
-    with_trigger("btn-reset.n_clicks", 1)
-    out = ctrl("Kara", "KOZAH", 1)
-    assert out[0] is None and out[1] is None and out[4] == [] and out[5] == [] and out[6] == []  # état vide = tous les états
-    detail = cb("net-detail")
-    for i in [0, 100, 500]:
-        with_trigger("net-map.clickData", {"points": [{"customdata": i}]})
-        detail(None, None, {"points": [{"customdata": i}]}, None)
-    with_trigger("f-pref.value", "GOLFE")
-    detail("Maritime", "GOLFE", None, None)
-
-
-def test_reco_quality_compare_weights():
-    reco = cb("reco-list")
-    for (reg, pref), cat, prio in itertools.product(TERR_CASES, ["all", "Urgence", "Formation"], ["all", "Élevée"]):
-        reco(reg, pref, cat, prio)
-    q = cb("dq-table")
-    for v in ["inventaire", "controles", "anomalies", "journal", "variables", "limites"]:
-        data, cols, *_ = q(v)
-        assert len(data) > 0 and len(cols) > 0
-    cmp_ = cb("cmp-table")
-    for a, b in itertools.product(REGIONS, REGIONS):
-        cmp_(a, b, None)
-    w = cb("weights.data")
-    w(0, 0, 0)
-    w(100, 0, 0)
+    click = cb_input("g-map")
+    with_trigger("g-map.clickData", {"points": [{"location": "DANYI"}]})
+    assert click({"points": [{"location": "DANYI"}]}, None) == ("Plateaux", "DANYI")
+    with_trigger("g-state.clickData", {"points": [{"y": "Kara"}]})
+    assert click(None, {"points": [{"y": "Kara"}]}) == ("Kara", None)
 
 
 if __name__ == "__main__":

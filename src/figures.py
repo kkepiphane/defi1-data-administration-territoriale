@@ -349,11 +349,14 @@ def cylindree(df: pd.DataFrame, years) -> go.Figure:
 
 # ── Sécurité routière ────────────────────────────────────────────────────────────────────
 
-def safety_multiples(s: pd.DataFrame, flags: dict) -> go.Figure:
+def safety_multiples(s: pd.DataFrame, flags: dict, compact: bool = False) -> go.Figure:
+    """Petits multiples annuels. `compact` (colonne étroite de la page unique) : accidents et décès seulement."""
     if s.empty:
         return empty(hint="Accidents, blessés et décès sont disponibles de 2010 à 2022.")
     cols = [("accidents", "Accidents", ORANGE), ("blesses", "Blessés", ORANGE), ("deces", "Décès", RED)]
-    fig = make_subplots(rows=1, cols=3, subplot_titles=[c[1] for c in cols], horizontal_spacing=0.07)
+    if compact:
+        cols = [cols[0], cols[2]]
+    fig = make_subplots(rows=1, cols=len(cols), subplot_titles=[c[1] for c in cols], horizontal_spacing=0.1)
     for i, (col, label, color) in enumerate(cols, start=1):
         v = s[col].dropna()
         fig.add_trace(go.Scatter(x=v.index, y=v, mode="lines+markers", name=label, line=dict(color=color, width=2),
@@ -373,9 +376,9 @@ def safety_multiples(s: pd.DataFrame, flags: dict) -> go.Figure:
     for a in fig.layout.annotations:
         if a.text in ("Accidents", "Blessés", "Décès"):
             a.font = dict(size=12, color=INK, family=FONT)
-            a.xanchor, a.x = "left", a.x - 0.13
+            a.xanchor, a.x = "left", a.x - (0.2 if compact else 0.13)
     fig.update_yaxes(rangemode="tozero", showgrid=True, gridcolor=GRID)
-    fig.update_xaxes(dtick=3 if len(s) > 8 else 1)
+    fig.update_xaxes(dtick=(4 if compact else 3) if len(s) > 8 else 1)
     if any(fl for fl in flags.values()):
         fig.update_layout(showlegend=False)
     return fig

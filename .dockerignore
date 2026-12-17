@@ -8,3 +8,5 @@ captures
 *.zip
 *.pptx
 demarrer_*
+notebooks
+requirements-notebooks.txt
