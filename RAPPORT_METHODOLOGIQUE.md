@@ -28,7 +28,7 @@ des superficies.
 
 Complétude des cellules : 100 % pour les huit fichiers de données, sauf 2 noms de route manquants (99,98 %).
 Aucun doublon exact. Les fichiers sont ouverts en lecture seule ; leur empreinte SHA-256 figure dans
-l'inventaire (onglet Qualité).
+l'inventaire (notebook 01).
 
 **Constat structurant** : accidents, décès, blessés, immatriculations et permis ne sont disponibles qu'à
 l'échelle nationale et annuelle. Les seules données territoriales sont la population, le réseau routier et les
@@ -111,7 +111,7 @@ peuvent pas y entrer : elles ne sont pas territorialisées.
 
 ## 5. Principales analyses
 
-![Réseau routier et formation](captures/vue_reseau.png)
+![État des routes dans la région Centrale (couche « État des routes » de la carte)](captures/carte_etat_routes_centrale.png)
 
 **Motorisation.** 93 770 immatriculations en 2022, contre 49 378 en 2010 (+90 %, TCAM 5,5 %). Les deux-roues
 dominent : 72 % des immatriculations de 2022 (67 639), entre 65 % et 78 % chaque année depuis 2010.

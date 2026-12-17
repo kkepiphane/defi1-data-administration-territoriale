@@ -3,7 +3,7 @@
 Tableau de bord décisionnel (Dash / Plotly) : immatriculations, permis, accidents, état du réseau routier et
 auto-écoles, avec un score de priorité par préfecture et des recommandations.
 
-![Vue d'ensemble](captures/vue_overview.png)
+![Page unique du tableau de bord](captures/page_unique.png)
 
 ## Démarrage
 
