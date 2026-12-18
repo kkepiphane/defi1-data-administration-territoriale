@@ -177,8 +177,8 @@ OCHA_ALIASES = {"NAKI OUEST": "KPENDJAL OUEST", "PLAINE DU MO": "MO", "LOME COMM
 # Noms d'affichage pour les préfectures absentes des bases routes / auto-écoles
 EXTRA_PREF_NAMES = {"MO": "Mô"}
 
-# Sous-titre de l'en-tête (sur le portail : le ministère porteur du cas d'usage)
-SUBTITLE = "Thématique Routes · Togo · données du portail national, RGPH-5 2022"
+# Date affichée à droite du pied de page, comme sur le géoportail (mois de la dernière mise à jour)
+UPDATE_LABEL = "Décembre 2026"
 
 UNAVAILABLE = "Donnée indisponible"
 EMPTY = "Aucune donnée pour cette sélection"

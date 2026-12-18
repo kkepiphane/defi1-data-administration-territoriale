@@ -334,7 +334,8 @@ html.embed-mode .footer { display: none; }
 .details-body li { margin-bottom: 4px; }
 .details-body .tbl td { font-size: 12px; }
 
-.footer { margin-top: 18px; font-size: 11px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 4px; }
+.footer { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-top: 20px; padding: 16px 24px;
+  background: #FFFFFF; border-top: 1px solid #DEE2E6; color: #869099; font-size: 14px; }
 
 /* Graphiques */
 .js-plotly-plot .plotly .modebar { top: 2px !important; }

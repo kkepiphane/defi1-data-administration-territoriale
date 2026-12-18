@@ -45,17 +45,15 @@ def kpi(label, value, unit="", delta=None, good=None, foot=None, scope="nat", de
                       f"{sign}{fr_num(abs(delta), 1 if abs(delta) < 10 else 0)} {delta_unit}"],
                      className=f"kpi-delta {tone}")
     icon, tone = KPI_STYLE.get(label, ("fa-chart-simple", "grey"))
-    # L'écran garde valeur, libellé et évolution ; année, source et référence s'affichent au survol.
-    hover = " · ".join(t for t in [label, foot, f"évolution vs {delta_ref}" if d is not None and delta_ref else None,
+    # Comme demandé par le comité : la carte n'affiche que la valeur et le nom de l'indicateur.
+    # Évolution, année, source et portée restent au survol ; les définitions sont dans « Détails ».
+    evo = None
+    if d is not None:
+        evo = f"évolution {d.children[1]}" + (f" vs {delta_ref}" if delta_ref else "")
+    hover = " · ".join(t for t in [label, foot, evo,
                                    "national" if scope == "nat" else "suit les filtres territoriaux"] if t)
     return html.Div([
-        html.Div([
-            val,
-            html.Div([html.Span(label, className="kpi-label"),
-                      html.Span(className=f"scope-dot {scope}", title="Indicateur national" if scope == "nat"
-                                else "Indicateur territorial (suit les filtres)")], className="kpi-top"),
-            d,
-        ], className="kpi-text"),
+        html.Div([val, html.Span(label, className="kpi-label")], className="kpi-text"),
         html.I(className=f"fa-solid {icon} kpi-icon", **{"aria-hidden": "true"}),
     ], className=f"kpi kpi-{tone}", title=hover)
 
@@ -65,7 +63,7 @@ KPI_STYLE = {
     "Décès sur les routes": ("fa-triangle-exclamation", "pink"),
     "Réseau en mauvais état": ("fa-road-circle-exclamation", "yellow"),
     "Auto-écoles / 100 000 hab.": ("fa-school", "teal"),
-    "Préfectures en priorité élevée": ("fa-location-dot", "peach"),
+    "Préfectures prioritaires": ("fa-location-dot", "peach"),
     "Score de priorité": ("fa-ranking-star", "peach"),
 }
 
@@ -244,8 +242,8 @@ def register(app, data):
                          scope="ter", foot=f"{region or 'Togo'} · {fr_num(km_eval)} km évalués (2020)"))
             k.append(kpi("Auto-écoles / 100 000 hab.", sp.ae_n.sum() / sp.population.sum() * 1e5, decimals=1,
                          scope="ter", foot=f"{plural(sp.ae_n.sum(), 'auto-école')} · {region or 'Togo'}"))
-            k.append(kpi("Préfectures en priorité élevée", (sp.priorite == "Élevée").sum(), scope="ter",
-                         foot=f"sur {plural(len(sp), 'préfecture')}"))
+            k.append(kpi("Préfectures prioritaires", (sp.priorite == "Élevée").sum(), scope="ter",
+                         foot=f"priorité élevée (score ≥ 65) sur {plural(len(sp), 'préfecture')}"))
         rank_scope = scope_pref(sc, region or pref_region.get(pref_key), None)
         sub_txt = (f"{region or pref_region.get(pref_key)} · score sur 100" if (region or pref_key)
                    else "Togo · score sur 100")

@@ -64,6 +64,20 @@ def documentation(data):
                 html.Li("localiser les territoires qui cumulent réseau dégradé et faible accès à la formation ;"),
                 html.Li("prioriser les préfectures et les tronçons, avec des recommandations traçables."),
             ])),
+        _section("Les 4 indicateurs de la page", html.Table([
+            html.Thead(html.Tr([html.Th("Indicateur"), html.Th("Ce que montre la carte"), html.Th("Portée")])),
+            html.Tbody([html.Tr([html.Td(a, className="strong"), html.Td(b), html.Td(c)]) for a, b, c in [
+                ("Décès sur les routes", "Nombre de décès de la dernière année publiée (2022) ; l'évolution par "
+                 "rapport à l'année précédente s'affiche au survol.", "National (non publié par territoire)"),
+                ("Réseau en mauvais état", "Part des km évalués en mauvais état (relevé 2020). Estimation « ≈ » pour "
+                 "une préfecture.", "Suit les filtres Région / Préfecture"),
+                ("Auto-écoles / 100 000 hab.", "Auto-écoles recensées rapportées à la population 2022.",
+                 "Suit les filtres Région / Préfecture"),
+                ("Préfectures prioritaires", "Nombre de préfectures dont le score de priorité est ≥ 65 ; devient le "
+                 "« Score de priorité » (sur 100) quand une préfecture est choisie.",
+                 "Suit les filtres Région / Préfecture"),
+            ]]),
+        ], className="tbl")),
         _section("Indicateurs clés retenus", html.Table([
             html.Thead(html.Tr([html.Th("Indicateur"), html.Th("Calcul")])),
             html.Tbody([html.Tr([html.Td(a, className="strong"), html.Td(b)]) for a, b in INDICATOR_DEFS]),

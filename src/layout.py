@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dash import dcc, get_asset_url, html
 
-from .config import PORTAL_TEAL, REGIONS, SUBTITLE
+from .config import PORTAL_TEAL, REGIONS, UPDATE_LABEL
 from .documentation import details_modal
 from .figures import config
 
@@ -53,7 +53,6 @@ def header():
         html.Div([
             html.H1("Mobilité et sécurité routière"),
             html.P(id="hero-key", className="hero-key"),
-            html.P(SUBTITLE, className="hero-sub"),
         ], className="hero-text"),
         html.Div([
             html.Button([html.I(className="fa-solid fa-circle-info"), "Détails"], id="details-open",
@@ -107,9 +106,10 @@ def build_layout(data):
             header(),
             filters(data),
             body(),
-            html.Footer("Sources : portail national des données du Togo, RGPH-5 2022, OCHA COD-AB. "
-                        "Démarche complète et calculs : notebooks/ (voir « Détails »).", className="footer"),
         ], className="main"),
+        # Pied de page identique à celui du géoportail ; les sources sont dans « Détails »
+        html.Footer([html.Span("© République Togolaise"), html.Span(UPDATE_LABEL, className="footer-date")],
+                    className="footer"),
         dcc.Location(id="url", refresh=False),
         dcc.Store(id="fullscreen-state"),
         details_modal(data),
