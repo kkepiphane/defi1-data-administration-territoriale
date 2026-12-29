@@ -85,19 +85,15 @@ def body():
     left = html.Div([
         kpis("kpis", 4),
         card("Top 10 : préfectures prioritaires", html.Div(id="top10", className="top10"), sub_id="top10-sub",
-             badge="Territorial", className="top10-card",
-             foot="* Auto-écoles pour 100 000 hab. Score : état du réseau, formation, desserte (notebook 05)."),
+             badge="Territorial", className="top10-card"),
     ], className="col col-left")
     center = html.Div([
-        card("Accidents et décès par an", graph("g-safety", "accidents-deces"), badge="National",
-             foot="Publiés au niveau national uniquement : pas de carte des accidents. Blessés : notebook 04."),
-        card("État du réseau routier par région", graph("g-state", "etat-reseau-regions"), badge="Territorial",
-             foot="Relevé 2020 · cliquez une région pour filtrer."),
+        card("Accidents et décès par an", graph("g-safety", "accidents-deces"), badge="National"),
+        card("État du réseau routier par région", graph("g-state", "etat-reseau-regions"), badge="Territorial"),
     ], className="col col-center")
     right = html.Div([
         card("Où agir en priorité ?", graph("g-map", "carte"), badge="Territorial",
-             tools=segmented("map-mode", MAP_MODES, "priorite"), className="map-card",
-             foot="Cliquez une préfecture pour filtrer la page."),
+             tools=segmented("map-mode", MAP_MODES, "priorite"), className="map-card"),
     ], className="col col-right")
     return html.Div([left, center, right], className="uc3")
 

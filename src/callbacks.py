@@ -98,7 +98,7 @@ def top10_table(sc: pd.DataFrame, selected_key=None):
         html.Thead(html.Tr([html.Th("#"), html.Th("Préfecture"),
                             html.Th(["Réseau", html.Br(), "mauvais"], className="num", title="Part du réseau évalué "
                                     "en mauvais état (2020, estimation préfectorale)"),
-                            html.Th(["Auto-", html.Br(), "écoles*"], className="num",
+                            html.Th(["Auto-", html.Br(), "écoles"], className="num",
                                     title="Auto-écoles pour 100 000 habitants"),
                             html.Th("Score", className="num")])),
         html.Tbody(rows),
