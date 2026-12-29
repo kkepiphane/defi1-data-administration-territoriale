@@ -117,7 +117,7 @@ Ils sont livrés **exécutés**, avec une copie **HTML lisible sans Python** dan
 | `05_priorisation_et_recommandations` | Score de priorité, calcul détaillé, sensibilité aux pondérations, recommandations, vérification finale |
 | `06_dictionnaire_kpi` | Chaque KPI : jeux de données, colonnes, calcul, explication, vérifié contre le tableau de bord |
 
-Version à lire ou à imprimer du dictionnaire : [docs/dictionnaire_kpi.pdf](docs/dictionnaire_kpi.pdf).
+Version à lire ou à imprimer du dictionnaire : [docs/KPI_Mobilite_securite_routiere.pdf](docs/KPI_Mobilite_securite_routiere.pdf).
 
 Pour les réexécuter :
 
