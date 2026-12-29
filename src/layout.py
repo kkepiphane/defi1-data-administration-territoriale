@@ -30,9 +30,11 @@ def card(title, *children, sub_id=None, sub=None, tools=None, foot=None, classNa
                         className=f"card {className}".strip())
 
 
-def graph(id_, filename, height=None):
-    return dcc.Loading(dcc.Graph(id=id_, config=config(filename), style={"height": f"{height}px"} if height else {}),
-                       type="dot", color=PORTAL_TEAL, delay_show=250, overlay_style={"visibility": "visible", "opacity": 0.45})
+def graph(id_, filename):
+    """Graphique qui remplit sa carte : la hauteur vient du style (page calée sur l'écran), pas de la figure."""
+    return dcc.Loading(dcc.Graph(id=id_, config=config(filename), responsive=True, className="fill-graph"),
+                       type="dot", color=PORTAL_TEAL, delay_show=250, parent_className="fill",
+                       overlay_style={"visibility": "visible", "opacity": 0.45})
 
 
 def segmented(id_, options, value, className=""):
@@ -93,7 +95,7 @@ def body():
              foot="Relevé 2020 · cliquez une région pour filtrer."),
     ], className="col col-center")
     right = html.Div([
-        card("Où agir en priorité ?", graph("g-map", "carte", 700), badge="Territorial",
+        card("Où agir en priorité ?", graph("g-map", "carte"), badge="Territorial",
              tools=segmented("map-mode", MAP_MODES, "priorite"), className="map-card",
              foot="Cliquez une préfecture pour filtrer la page."),
     ], className="col col-right")
@@ -112,5 +114,6 @@ def build_layout(data):
                     className="footer"),
         dcc.Location(id="url", refresh=False),
         dcc.Store(id="fullscreen-state"),
+        dcc.Store(id="map-size"),  # taille réelle de la carte, pour cadrer le Togo
         details_modal(data),
     ], className="shell")

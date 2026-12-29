@@ -15,7 +15,12 @@ from .config import ETATS, REGIONS, SEQ_RED, UNAVAILABLE
 from .geo import bbox_view
 
 NUM_TYPES = (int, float, np.integer, np.floating)
-MAP_HEIGHT = 700
+MAP_SIZE = (520, 700)  # largeur et hauteur de repli, tant que la taille réelle n'est pas connue
+
+
+def fill(fig):
+    """La figure prend la hauteur de sa carte (voir .fill dans assets/style.css)."""
+    return fig.update_layout(height=None, autosize=True)
 
 
 # ── Petites briques d'affichage ─────────────────────────────────────────────────────────
@@ -247,21 +252,26 @@ def register(app, data):
         rank_scope = scope_pref(sc, region or pref_region.get(pref_key), None)
         sub_txt = (f"{region or pref_region.get(pref_key)} · score sur 100" if (region or pref_key)
                    else "Togo · score sur 100")
-        return (k, top10_table(rank_scope, pref_key), sub_txt, fg.safety_multiples(s, flags, compact=True),
-                fg.state_by_region(data.reg, "part", ETATS, region or pref_region.get(pref_key)))
+        return (k, top10_table(rank_scope, pref_key), sub_txt, fill(fg.safety_multiples(s, flags, compact=True)),
+                fill(fg.state_by_region(data.reg, "part", ETATS, region or pref_region.get(pref_key))))
+
+    # Taille réelle de la carte ; assets/map-size.js la met à jour quand la fenêtre change
+    app.clientside_callback("function() { return window.mapSize(); }",
+                            Output("map-size", "data"), Input("url", "pathname"))
 
     # Carte : priorité, état des routes ou accès aux auto-écoles
     @app.callback(Output("g-map", "figure"), Input("f-region", "value"), Input("f-pref", "value"),
-                  Input("map-mode", "value"))
-    def map_(region, pref_key, mode):
+                  Input("map-mode", "value"), Input("map-size", "data"))
+    def map_(region, pref_key, mode, size=None):
         sel = selected_keys(data, region, pref_key)
-        view = view_for(data, region, pref_key, 520, MAP_HEIGHT)
+        width, height = size or MAP_SIZE
+        view = view_for(data, region, pref_key, width, height)
         if mode == "priorite":
-            return fg.priority_map(sc, data.pref_geojson, view, sel, MAP_HEIGHT, data.region_geojson)
+            return fill(fg.priority_map(sc, data.pref_geojson, view, sel, height, data.region_geojson))
         sp = scope_pref(sc, region, pref_key)
         ae = data.auto_ecoles if not (region or pref_key) else data.auto_ecoles[
             data.auto_ecoles.prefecture_key.isin(sp.prefecture_key)]
         layers = ["routes"] if mode == "reseau" else ["ae"]
-        return fg.road_map(data.roads, data.road_lines, ae, sc, data.pref_geojson, view, ETATS, layers, sel,
-                           "formation" if mode == "formation" else "reseau", MAP_HEIGHT, data.road_hover,
-                           data.region_geojson)
+        return fill(fg.road_map(data.roads, data.road_lines, ae, sc, data.pref_geojson, view, ETATS, layers, sel,
+                           "formation" if mode == "formation" else "reseau", height, data.road_hover,
+                           data.region_geojson))

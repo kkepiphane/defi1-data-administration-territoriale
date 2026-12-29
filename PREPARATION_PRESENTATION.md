@@ -34,10 +34,15 @@ aucune auto-école.
 
 ## 3. D'où viennent les données
 
-Les fichiers ont été **fournis par le défi**. Leur nom indique leur provenance : les fichiers `observationdata-…`
-sont des exports du **portail national des données ouvertes du Togo**, les fichiers `file-…` sont des exports
-datés du **géoportail** (géodonnées). L'adresse exacte de chaque jeu n'est pas inscrite dans les fichiers :
-**vérifie-la dans l'énoncé du défi** avant la présentation, pour pouvoir la citer.
+Tous les fichiers viennent du portail **opendata.gouv.tg** :
+
+- [Statistiques clés des transports terrestres](https://opendata.gouv.tg/datasets/donnees-ouvertes-sur-les-statistiques-cles-des-transports-terrestres-au-togo) (`hxdpzbg`)
+- [État du réseau routier](https://opendata.gouv.tg/datasets/donnees-ouvertes-sur-letat-du-reseau-routier-au-togo) (`tmdtnad`)
+- [Routes classées](https://opendata.gouv.tg/datasets/donnees-ouvertes-sur-les-routes-routes-classees-au-togo) (`file-routes-…`)
+- [Auto-écoles](https://opendata.gouv.tg/datasets/donnees-ouvertes-sur-les-entreprises-auto-ecoles-au-togo) (`file-entreprises-…`)
+- [Population RGPH-5](https://opendata.gouv.tg/datasets/donnee-ouverte-de-recensement-general-de-la-population-et-de-lhabitat-rgph) (`kwwolwb`)
+- [Parc automobile immatriculé](https://opendata.gouv.tg/datasets/donnees-ouvertes-sur-levolution-du-parc-automobile-immatricule-par-type-de-vehicules) (`akkouh`, `wklhvw`)
+- [Permis de conduire par catégorie](https://opendata.gouv.tg/datasets/donnees-ouvertes-sur-le-nombre-de-permis-de-conduire-delivres-par-categorie-au-togo) (`wvtolmb`)
 
 | Fichier | Ce que c'est | Période | Échelle | Lignes |
 |---|---|---|---|---|

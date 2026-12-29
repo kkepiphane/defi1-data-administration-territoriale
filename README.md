@@ -115,6 +115,9 @@ Ils sont livrés **exécutés**, avec une copie **HTML lisible sans Python** dan
 | `03_indicateurs` | Définition et calcul pas à pas de chaque indicateur, vérifiés contre le tableau de bord |
 | `04_analyses_et_resultats` | Motorisation, permis, sécurité routière, état du réseau, auto-écoles, cartes, croisement territorial |
 | `05_priorisation_et_recommandations` | Score de priorité, calcul détaillé, sensibilité aux pondérations, recommandations, vérification finale |
+| `06_dictionnaire_kpi` | Chaque KPI : jeux de données, colonnes, calcul, explication, vérifié contre le tableau de bord |
+
+Version à lire ou à imprimer du dictionnaire : [docs/dictionnaire_kpi.pdf](docs/dictionnaire_kpi.pdf).
 
 Pour les réexécuter :
 
@@ -174,6 +177,7 @@ demarrer_windows.bat      démarrage Windows
 demarrer_macos.command    démarrage macOS
 demarrer_linux.sh         démarrage Linux
 src/                      chargement, nettoyage, géographie, indicateurs, graphiques, interface
+docs/                     dictionnaire des KPI (PDF)
 notebooks/                démarche pas à pas (.ipynb exécutés) et copies HTML (notebooks/html/)
 assets/                   style (charte du portail), mode intégration, armoiries
 data/                     sources, référentiel géographique, tables traitées

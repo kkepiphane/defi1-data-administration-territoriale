@@ -12,6 +12,7 @@ NOTEBOOKS = [
     ("03_indicateurs", "définition, formule et calcul pas à pas de chaque indicateur, vérifications croisées"),
     ("04_analyses_et_resultats", "motorisation, permis, sécurité routière, état du réseau, auto-écoles, croisements"),
     ("05_priorisation_et_recommandations", "score de priorité, sensibilité aux pondérations, recommandations"),
+    ("06_dictionnaire_kpi", "chaque KPI : jeux de données, colonnes, calcul, explication"),
 ]
 
 INDICATOR_DEFS = [
